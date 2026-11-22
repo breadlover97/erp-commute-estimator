@@ -44,9 +44,9 @@ Provider references: [Valhalla route API](https://valhalla.github.io/valhalla/ap
 
 ## Data and limitations
 
-Rates are the complete OneMotoring table effective **7 September 2026**, checked **29 October 2026**. The dataset contains **78 official locations**, including **33 with active charges**, and the 2026/2027 MOM holiday calendars. Orchard's 11 charging locations and exact five-minute transition bands are included. See [data/SOURCES.md](data/SOURCES.md) for primary sources, provenance, caveats and refresh instructions.
+Rates were checked **23 November 2026**. The calculator uses the complete OneMotoring school-holiday table for **23 November to 31 December 2026** and the September standard table for earlier covered dates. From **4 January 2027**, estimates use the standard rates and LTA's two announced half-hour increases while the detailed January table is pending. The dataset includes 78 locations, 33 with active charges, the published five-minute transition bands and the 2026/2027 MOM holiday calendars. See [data/SOURCES.md](data/SOURCES.md) for sources and refresh instructions.
 
-This remains a planning estimate. Travel times do not include live traffic. Road direction and gantry crossings are inferred from public route geometry; actual charges may differ. Future rate reviews and school-holiday concessions require a refresh. Historical dates use the current table with a visible qualification. Conflicting official guidance for Hari Raya holiday eves is flagged rather than assumed free. ERP 2 physical gantry removal does not itself remove a charging location.
+Travel times use public route geometry and exclude live traffic. The calculator estimates road direction and gantry crossing times, so actual charges may differ. Dates before 7 September 2026 use the September rates with a notice. Estimates flag conflicting official guidance for Hari Raya holiday eves. Charging locations follow LTA's tariff tables through the ERP 2 transition.
 
 ## Run and verify
 

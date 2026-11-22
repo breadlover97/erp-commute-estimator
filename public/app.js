@@ -14,7 +14,7 @@ const GANTRY_LINE_INTERIOR_BUFFER_T = 0.12;
 const DIRECTION_TOLERANCE_DEGREES = 75;
 const COMPETING_GANTRY_PROGRESS_WINDOW_METERS = 45;
 const COMPETING_GANTRY_SPATIAL_WINDOW_METERS = 55;
-const DATA_VERSION = "2026-10-29-v2";
+const DATA_VERSION = "2026-11-23";
 const ADDRESS_STORAGE_KEY = "erpRecentPlaces";
 const addressCache = new Map();
 const SINGAPORE_MAP_BOUNDS = [
@@ -42,29 +42,6 @@ const ROUTING_TIMEOUTS = {
   fossgisOsrm: 6500,
   osrmDemo: 6500,
 };
-const SINGAPORE_PUBLIC_HOLIDAYS_2026 = new Set([
-  "2026-01-01",
-  "2026-02-17",
-  "2026-02-18",
-  "2026-03-21",
-  "2026-04-03",
-  "2026-05-01",
-  "2026-05-27",
-  "2026-05-31",
-  "2026-06-01",
-  "2026-08-09",
-  "2026-08-10",
-  "2026-11-08",
-  "2026-11-09",
-  "2026-12-25",
-]);
-const ERP_EVE_CUTOFF_DATES_2026 = new Set([
-  "2026-02-16",
-  "2026-03-20",
-  "2026-11-07",
-  "2026-12-24",
-]);
-
 const VEHICLE_TYPES = {
   motorcycle: {
     label: "Motorcycle",
@@ -1698,6 +1675,8 @@ function erpDetailModel({ groupId, title, vehicleType, dateString, highlightMinu
   const activeMinutes = Number.isFinite(highlightMinutes) ? highlightMinutes : selectedRateMinutes();
   const activeRow = rowForMinutes(rows, activeMinutes);
   const maxAmount = Math.max(...rows.map((row) => row.amount));
+  const { meta } = state.erpData;
+  const projection = dateString > meta?.ratesVerifiedThrough ? meta.nextReviewNote : "";
   return {
     groupId,
     title,
@@ -1710,7 +1689,7 @@ function erpDetailModel({ groupId, title, vehicleType, dateString, highlightMinu
     maxAmount,
     chargedWindow: chargedWindowSummary(rows),
     rows,
-    note,
+    note: [note, projection].filter(Boolean).join(" "),
   };
 }
 
@@ -1791,6 +1770,8 @@ function buildErpRateRows(groupId, dateString, vehicleType) {
   }
 
   const boundaries = new Set([ERP_RATE_TABLE_START_MINUTES, ERP_RATE_TABLE_END_MINUTES]);
+  const { eves, eveCutoffMinutes } = indexErpData(state.erpData);
+  if (eves.has(dateString)) boundaries.add(eveCutoffMinutes);
   relevantSegments.forEach((segment) => {
     const start = clamp(minutesFromClock(segment.start), ERP_RATE_TABLE_START_MINUTES, ERP_RATE_TABLE_END_MINUTES);
     const end = clamp(minutesFromClock(segment.end), ERP_RATE_TABLE_START_MINUTES, ERP_RATE_TABLE_END_MINUTES);
@@ -2904,13 +2885,15 @@ function renderWeeklyEstimateContent() {
   const baseline = calculateWeeklyEstimate({ ...settings, legs: weeklyLegSettings(fastestLegs) });
   const savings = roundMoney(baseline.total - estimate.total);
   const projectedDates = estimate.days.flatMap((day) => day.legs.flatMap(({ trip }) => [toDateInputValue(trip.departureDate), toDateInputValue(trip.arrivalDate)]));
-  const uncertain = projectedDates.some((date) => date < state.erpData.meta.ratesEffectiveFrom || !state.erpData.calendar.years.includes(Number(date.slice(0, 4)))) ||
+  const { meta, calendar } = state.erpData;
+  const uncertain = projectedDates.some((date) => date < meta.ratesEffectiveFrom || date > meta.ratesVerifiedThrough ||
+    !calendar.years.includes(Number(date.slice(0, 4)))) ||
     estimate.days.some((day) => day.legs.some(({ trip }) => trip.entries.some((entry) => entry.estimated)));
   container.innerHTML = `<p>${estimate.startDate} to ${estimate.endDate} · same selected routes and times</p>
     <fieldset class="weekdays"><legend>Commute days</legend>${[[1,"Mon"],[2,"Tue"],[3,"Wed"],[4,"Thu"],[5,"Fri"],[6,"Sat"],[0,"Sun"]].map(([day,label]) => `<label><input type="checkbox" data-weekday="${day}" ${state.weeklyDays.includes(day) ? "checked" : ""}><span>${label}</span></label>`).join("")}</fieldset>
     <p class="weekly-total"><strong>${formatMoney(estimate.total)}</strong> estimated for ${estimate.days.length} commute day${estimate.days.length === 1 ? "" : "s"}${state.currentPlan.tripMode === "return" ? ", including return trips" : ""}.${savings > 0 ? ` Save ${formatMoney(savings)} versus the fastest options.` : ""}</p>
     ${estimate.days.length ? `<table class="weekly-table"><thead><tr><th>Day</th><th>ERP</th></tr></thead><tbody>${estimate.days.map((day) => `<tr><td>${escapeHtml(singaporeDateTime(day.date).toLocaleDateString("en-SG", { weekday:"short", day:"numeric", month:"short", timeZone:"Asia/Singapore" }))}</td><td>${formatMoney(day.total)}</td></tr>`).join("")}</tbody></table>` : "<p>Select at least one travel day to compare costs.</p>"}
-    <p class="navigation-note">${uncertain ? "Some projected dates have unverified historical rates or calendar rules. Treat this total as provisional." : "Includes published holiday rates."} Assumes these routes and travel times each day; future rate changes may alter the estimate.</p>`;
+    <p class="navigation-note">${uncertain ? "Some dates use provisional rates or unverified calendar rules." : "Includes published holiday rates."} Assumes these routes and travel times each day.</p>`;
 }
 
 function getSelectedDateTime() { return singaporeDateTime(els.date.value, els.time.value); }
@@ -3088,12 +3071,20 @@ function renderSourceMetadata() {
   els.sourceGenerated.textContent = `Checked ${verified} · ${state.erpData.gantries.length} locations · ${activeCount} active`;
   els.sourceCopy.textContent = `${meta.notes.join(" ")} Address search: OneMap, Singapore Land Authority. Routing uses OneMap and OpenStreetMap-based providers; no live traffic.`;
   const sourceList = document.querySelector(".source-list");
-  const rateLink = document.createElement("a");
-  rateLink.href = meta.sourceLinks.oneMotoringErpRatesPdf;
-  rateLink.target = "_blank";
-  rateLink.rel = "noopener noreferrer";
-  rateLink.textContent = "Full rate table · effective 7 September 2026";
-  sourceList.prepend(rateLink);
+  const rateSources = [
+    ["oneMotoringHolidayRatesPdf", meta.holidayRateSource],
+    ["oneMotoringErpRatesPdf", meta.baseRateSource],
+    ["ltaNovember2026Revision", meta.latestAdjustmentSource],
+  ];
+  const links = rateSources.filter(([id]) => meta.sourceLinks[id]).map(([id, label]) => {
+    const link = document.createElement("a");
+    link.href = meta.sourceLinks[id];
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = label;
+    return link;
+  });
+  sourceList.prepend(...links);
 }
 
 function renderEstimateCoverage(legs) {
@@ -3109,14 +3100,16 @@ function renderEstimateCoverage(legs) {
   const calendar = state.erpData.calendar;
   const dates = legs.flatMap((leg) => [toDateInputValue(leg.trip.departureDate), toDateInputValue(leg.trip.arrivalDate)]);
   const messages = [];
-  if (dates.some((date) => date < meta.ratesEffectiveFrom)) messages.push("Historical rates are unverified; this estimate uses the current rate table.");
+  if (dates.some((date) => date < meta.ratesEffectiveFrom)) messages.push("Historical rates are unverified. This estimate uses the September rate table.");
   if (dates.some((date) => !calendar.years.includes(Number(date.slice(0, 4))))) messages.push("Public holidays for this year are unverified.");
   if (legs.some((leg) => calendar.uncertainEveDates.some((date) => {
     const cutoff = singaporeDateTime(date, "13:00").getTime();
     return leg.trip.arrivalDate.getTime() >= cutoff && leg.trip.departureDate.getTime() < cutoff + 11 * 3600000;
   }))) messages.push("LTA's Hari Raya eve cutoff guidance differs between sources. Standard rates are shown; check OneMotoring before travel.");
   note.className = messages.length ? "estimate-coverage" : "estimate-note";
-  if (!messages.length && dates.some((date) => date > meta.ratesVerifiedThrough)) messages.push("Estimated using published rates; future revisions may change charges.");
+  if (dates.some((date) => date > meta.ratesVerifiedThrough)) {
+    messages.push(meta.nextReviewNote ? `Projected rates. ${meta.nextReviewNote}` : "Projected rates may change before travel.");
+  }
   note.textContent = messages.join(" ");
   note.hidden = !messages.length;
 }
@@ -3241,11 +3234,7 @@ function isWeekday(dateString) {
 function isZeroErpDate(dateString) {
   const [year, month, day] = dateString.split("-").map(Number);
   const dayOfWeek = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-  return dayOfWeek === 0 || SINGAPORE_PUBLIC_HOLIDAYS_2026.has(dateString);
-}
-
-function isMajorHolidayEveCutoff(dateString, minutes) {
-  return ERP_EVE_CUTOFF_DATES_2026.has(dateString) && minutes >= 13 * 60;
+  return dayOfWeek === 0 || indexErpData(state.erpData).holidays.has(dateString);
 }
 
 function addSeconds(date, seconds) {

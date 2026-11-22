@@ -5,9 +5,8 @@ import { createHash } from "node:crypto";
 // or verifiedOn requires reviewing LTA's release, PDF and calendar together.
 const manifestUrl = new URL("../data/sources.json", import.meta.url);
 const manifest = JSON.parse(await readFile(manifestUrl, "utf8"));
-const keys = ["oneMotoringErpRatesPdf", "ltaGantryGeoJson", "oneMotoringErpKml"];
-const downloads = await Promise.all(keys.map(async (key) => {
-  const source = manifest.sources[key];
+const rawSources = Object.entries(manifest.sources).filter(([, source]) => source.file);
+const downloads = await Promise.all(rawSources.map(async ([key, source]) => {
   const response = await fetch(source.url, { signal: AbortSignal.timeout(30000) });
   if (!response.ok) throw new Error(`${key}: download failed (${response.status})`);
   const bytes = Buffer.from(await response.arrayBuffer());

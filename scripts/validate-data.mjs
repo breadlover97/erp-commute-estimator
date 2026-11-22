@@ -9,11 +9,19 @@ const timeMinutes = (clock) => Number(clock.slice(0, 2)) * 60 + Number(clock.sli
 
 assert.equal(data.meta.ratesEffectiveFrom, "2026-09-07");
 assert.equal(data.meta.verifiedOn, manifest.verifiedOn);
+assert.equal(data.meta.verifiedOn, "2026-11-23");
+assert.equal(data.meta.ratesVerifiedThrough, "2026-12-31");
 assert.equal(groupIds.size, data.groups.length, "Duplicate group ID");
 assert.equal(data.gantries.length, 78, "Expected all current OneMotoring map markers");
 assert.equal(new Set(data.gantries.map((gantry) => gantry.id)).size, data.gantries.length);
 assert.equal(data.baseRates.length, 158, "Expected compacted full September rate table");
-assert.deepEqual(data.adjustments, [], "Current full table must not be overwritten by obsolete June adjustments");
+const holidayRates = data.adjustments.filter((rate) => rate.toDate);
+const januaryRates = data.adjustments.filter((rate) => !rate.toDate);
+assert.equal(holidayRates.length, 70, "Expected compacted changes from the full school-holiday table");
+assert.equal(new Set(holidayRates.map((rate) => rate.groupId)).size, 13);
+assert.ok(holidayRates.every((rate) => rate.fromDate === "2026-11-23" && rate.toDate === "2026-12-31"));
+assert.equal(januaryRates.length, 2);
+assert.ok(januaryRates.every((rate) => rate.fromDate === "2027-01-04" && rate.estimated));
 
 for (const source of Object.values(manifest.sources)) {
   if (!source.file) continue;
@@ -22,18 +30,20 @@ for (const source of Object.values(manifest.sources)) {
   assert.equal(bytes.length, source.bytes);
 }
 
-for (const rate of data.baseRates) {
-  assert.ok(groupIds.has(rate.groupId), `Unknown rate group ${rate.groupId}`);
-  assert.ok(Number.isFinite(rate.amount) && rate.amount > 0);
-  assert.match(rate.start, /^\d{2}:\d{2}$/);
-  assert.match(rate.end, /^\d{2}:\d{2}$/);
-  assert.ok(timeMinutes(rate.start) < timeMinutes(rate.end));
-  assert.ok(timeMinutes(rate.start) >= 0 && timeMinutes(rate.end) <= 1440);
-}
-for (const id of groupIds) {
-  const rates = data.baseRates.filter((rate) => rate.groupId === id).sort((a, b) => a.start.localeCompare(b.start));
-  for (let index = 1; index < rates.length; index++) {
-    assert.ok(rates[index - 1].end <= rates[index].start, `Overlapping rates for ${id}`);
+for (const schedule of [data.baseRates, holidayRates, januaryRates]) {
+  for (const rate of schedule) {
+    assert.ok(groupIds.has(rate.groupId), `Unknown rate group ${rate.groupId}`);
+    assert.ok(Number.isFinite(rate.amount) && rate.amount >= 0);
+    assert.match(rate.start, /^\d{2}:\d{2}$/);
+    assert.match(rate.end, /^\d{2}:\d{2}$/);
+    assert.ok(timeMinutes(rate.start) < timeMinutes(rate.end));
+    assert.ok(timeMinutes(rate.start) >= 0 && timeMinutes(rate.end) <= 1440);
+  }
+  for (const id of groupIds) {
+    const rates = schedule.filter((rate) => rate.groupId === id).sort((a, b) => a.start.localeCompare(b.start));
+    for (let index = 1; index < rates.length; index++) {
+      assert.ok(rates[index - 1].end <= rates[index].start, `Overlapping rates for ${id}`);
+    }
   }
 }
 
@@ -44,7 +54,8 @@ for (const gantry of data.gantries) {
   }
   assert.ok(gantry.directionDegrees == null || (gantry.directionDegrees >= 0 && gantry.directionDegrees < 360));
 }
-const activeGroups = new Set(data.baseRates.map((rate) => rate.groupId));
+const activeGroups = new Set([...data.baseRates, ...data.adjustments].filter((rate) => rate.amount > 0).map((rate) => rate.groupId));
+assert.ok(data.gantries.every((gantry) => gantry.isPriced === activeGroups.has(gantry.groupId)));
 for (const id of activeGroups) {
   const group = data.groups.find((group) => group.id === id);
   for (const number of group.gantryNos) {

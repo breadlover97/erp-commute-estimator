@@ -25,6 +25,7 @@ export function indexErpData(data) {
     adjustments: byGroup(data.adjustments),
     holidays: new Set(data.calendar?.publicHolidays || []),
     eves: new Set(data.calendar?.eveCutoffDates || []),
+    eveCutoffMinutes: data.calendar?.eveCutoffMinutes ?? 780,
     uncertainEves: new Set(data.calendar?.uncertainEveDates || []),
   };
   dataIndexes.set(data, index);
@@ -37,25 +38,25 @@ export function lookupErpRate(data, groupId, dateString, minutes, vehicle) {
   const effectiveFrom = data.meta?.ratesEffectiveFrom;
   const historic = Boolean(effectiveFrom && dateString < effectiveFrom);
   const unknownCalendar = Boolean(data.calendar?.years && !data.calendar.years.includes(Number(dateString.slice(0, 4))));
-  const uncertainEve = minutes >= 780 && index.uncertainEves.has(dateString);
+  const uncertainEve = minutes >= index.eveCutoffMinutes && index.uncertainEves.has(dateString);
   const qualifier = historic ? "Current schedule used; historical rates unverified" : unknownCalendar
     ? "Public holidays unverified for this year" : uncertainEve
       ? "Holiday-eve cutoff unconfirmed; standard rate shown" : null;
-  const result = (amount, label) => ({
+  const result = (amount, label, estimated = false) => ({
     amount: Math.round((amount * vehicle.multiplier + Number.EPSILON) * 100) / 100,
     baseAmount: amount,
     multiplier: vehicle.multiplier,
     vehicleLabel: vehicle.label,
     label: qualifier || label,
-    estimated: Boolean(qualifier),
+    estimated: Boolean(qualifier || estimated),
   });
   if (day === 0 || index.holidays.has(dateString)) return result(0, "Sunday or Singapore public holiday");
-  if (index.eves.has(dateString) && minutes >= 780) return result(0, "Eve of major public holiday after 13:00");
+  if (index.eves.has(dateString) && minutes >= index.eveCutoffMinutes) return result(0, "Eve of major public holiday after 13:00");
   if (day === 6) return result(0, "No Saturday ERP charge");
   const active = (rate) => minutes >= rate.startMinute && minutes < rate.endMinute &&
     (!rate.fromDate || dateString >= rate.fromDate) && (!rate.toDate || dateString <= rate.toDate);
   const adjustment = index.adjustments.get(groupId)?.find(active);
-  if (adjustment) return result(adjustment.amount, adjustment.reason);
+  if (adjustment) return result(adjustment.amount, adjustment.reason, adjustment.estimated);
   const rate = index.baseRates.get(groupId)?.find(active);
   return rate ? result(rate.amount, "Weekday rate") : result(0, "No active ERP rate");
 }

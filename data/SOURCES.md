@@ -1,21 +1,23 @@
 # ERP dataset and refresh procedure
 
-Verified **29 October 2026** against official sources. The published rate table is effective **7 September 2026**. `sources.json` records the exact URLs, effective dates, sizes and SHA-256 hashes of retained source files. `public/data/erp-data.json` is generated from these sources; it is not a live LTA feed.
+Verified **23 November 2026** against official sources. The OneMotoring school-holiday table applies **23 November to 31 December 2026**, inclusive. `sources.json` records the source URLs, dates, sizes and SHA-256 hashes used to generate `public/data/erp-data.json`.
 
 ## Rates
 
 - [OneMotoring full September rate table](https://onemotoring.lta.gov.sg/content/dam/onemotoring/Driving/ERP/ERP_rates_tables/2026.09.03-20260626-1PCU_ERP_Rates_Report.20260623170433.pdf): retained as `erp-rates.pdf`. All 294 nonblank cells on its first four pages are extracted. Repeated CBD tariffs are assigned to individual charging locations. Adjacent equal-price periods are merged into 158 equivalent intervals without losing the five-minute transition rates. Vehicle multipliers are on page 5: motorcycles 0.5, cars/taxis/light goods 1, heavy goods/small buses 1.5, very heavy goods/big buses 2.
-- [LTA revision announced 31 August](https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/8/news-releases/revised-erp-rates-from-7-september-2026.html): Orchard Cordon resumed weekday charging from 7 September across 11 locations, with other previously announced rates unchanged. The detailed PDF includes $0.50 shoulder periods at 11:00–11:05 and 18:55–19:00; the $1 headline rate applies between them.
-- [OneMotoring operating rules](https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/ERP/ERP.html), page updated 27 October: no ERP on Saturdays, Sundays or public holidays. Slot starts are inclusive and ends exclusive. The Saturday columns in the current PDF are blank.
+- [OneMotoring full school-holiday table](https://onemotoring.lta.gov.sg/content/dam/onemotoring/Driving/ERP/ERP_rates_tables/2026.11.21-ERP%20Rates_23%20Nov%20to%2031%20Dec%202026.pdf): retained as `erp-rates-2026-11-23.pdf`. The parser reads all 264 nonblank cells. The 117 changes from the September table are represented by 70 dated intervals, including zero-charge periods and five-minute transitions. LTA's 12 locations correspond to 13 table columns because the southbound CTE set also uses the separate PIE slip road column (gantry 42).
+- [LTA's 16 November rate announcement](https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/11/news-releases/revised-erp-rates-from-23-nov-26.html): the holiday reductions expire on 31 December. Standard rates resume on 4 January, with announced increases to S$5 on PIE at Kallang Bahru/Bendemeer from 08:30 to 09:00 and S$1 on northbound CTE before PIE from 17:00 to 17:30. The calculator uses those two published half-hour amounts as provisional estimates until OneMotoring publishes the detailed January table.
+- [LTA revision announced 31 August](https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/8/news-releases/revised-erp-rates-from-7-september-2026.html): Orchard Cordon resumed weekday charging from 7 September across 11 locations. The detailed PDFs include S$0.50 periods from 11:00 to 11:05 and 18:55 to 19:00, with S$1 applying between them.
+- [OneMotoring operating rules](https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/ERP/ERP.html), page updated 21 November: ERP is free on Saturdays, Sundays and public holidays. Slot starts are inclusive and ends are exclusive. The Saturday columns in both PDFs are blank.
 
-The previous March base table plus June overrides has been replaced with the complete current table. Those overrides incorrectly flattened transition rates and did not include Orchard. This dataset does not claim historical coverage before 7 September, or knowledge of unpublished future reviews. Projections use the currently verified schedule and must be labelled accordingly.
+Detailed rates cover trips from 7 September to 31 December 2026. Estimates outside that range include a coverage notice.
 
 ## Locations
 
 - [OneMotoring ERP marker KML](https://onemotoring.lta.gov.sg/mapapp/kml/erp-kml/erp-kml-0.kml), downloaded 29 October: 78 official map markers.
 - [LTA DataMall September gantry shapefile](https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/ERPGantry_Sep2026.zip), listed on the [DataMall static datasets page](https://datamall.lta.gov.sg/content/datamall/en/static-data.html): converted from its supplied SVY21 projection to WGS84. The archive also includes non-ERP gantries with overlapping numbers, so conversion retains **type P only**, giving 106 ERP line features. `lta-gantry.geojson` is the reproducible conversion.
 - Every gantry with a positive published tariff has a marker: **33 active charging locations**, including all 11 Orchard entries. `isPriced` denotes a positive tariff somewhere in the current schedule; `groupId` also identifies published groups with no charge. Seven active CTE/KPE markers lack a matching numbered line in the geometry source; these retain authoritative KML coordinates and the existing direction-aware route approximation. No missing lines or direction values are invented.
-- [LTA's September ERP 2 transition release](https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/9/news-releases/new-road-markings-signs-erp-2-transition-oct-26.html) corroborates 33 operational locations. Physical gantries begin to be removed during transition; this must not be mistaken for removal of an ERP charging location. It places the next rate review in mid-November 2026.
+- [LTA's September ERP 2 transition release](https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/9/news-releases/new-road-markings-signs-erp-2-transition-oct-26.html) identifies 33 operational gantries. The calculator uses the published charging locations as gantry frames are removed during the transition.
 
 Route matching is an estimate: map geometry, routing-provider road alignment, nearby parallel roads and estimated crossing time can affect results. Shared Orchard tariffs are kept as separate charging groups so distinct cordon entries are not automatically collapsed into a single charge. Expressway sets retain their published grouping.
 
@@ -38,10 +40,10 @@ npm run fetch:gantries
 npm run validate:data
 ```
 
-Despite its legacy name, `fetch:gantries` now retrieves all three reviewed raw sources (PDF, shapefile archive and KML), checks file signatures and hashes before writing, and fails if the upstream bytes differ. It never silently advances the verification date. To adopt a new release:
+`fetch:gantries` retrieves the files listed in the manifest, checks signatures and hashes before writing, and fails if the upstream bytes differ. To adopt a new release:
 
-1. Review the current OneMotoring and DataMall listings, latest LTA release, PDF pages and MOM calendar. Download the official new files and update `sources.json` with their URL, effective date, verification date and hash.
-2. Update the converter archive filename if the dataset month changes. Review parser headers, gantry references, rate effective date and source-cell count in `build-data.py`. The parser deliberately stops on an unexpected layout or new Saturday rates.
-3. Update `calendar.json` and source-grounded assertions in `validate-data.mjs`, regenerate, then run the full app checks. Validate new locations and rate boundaries before publishing. Do not relabel a download attempt as verified data without reviewing it.
+1. Review the current OneMotoring and DataMall listings, latest LTA release, PDF pages and MOM calendar. Record the new source URLs, effective dates, verification date, rate-cell counts and hashes in `sources.json`.
+2. Review PDF column headers, gantry references and time bands before comparing rate cells. Incorporate the full January schedule when it becomes available. Update the geometry converter's archive filename if the dataset month changes.
+3. Regenerate the dataset, update the source assertions and run the app checks. Verify exact start and end boundaries at affected locations before publishing.
 
-`validate-data.mjs` checks retained-source integrity, unique and complete active marker coverage, coordinate bounds, non-overlapping time bands, holiday coverage and 91 independently read rate/boundary cases. `validate-calculations.mjs` tests the actual shared calculation engine.
+`validate-data.mjs` checks source hashes, geographic coverage, non-overlapping time bands, holidays and independently read rates. `validate-calculations.mjs` exercises date changes, vehicle multipliers, route totals and holiday-eve cutoffs through the shared calculation engine.

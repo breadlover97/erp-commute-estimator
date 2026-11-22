@@ -107,12 +107,13 @@ def text_items(page):
     return items
 
 
-def extract_base_rates():
+def extract_rate_cells(source):
     """Extract every nonblank rate cell, failing closed if the PDF layout changes."""
-    reader = PdfReader(DATA_DIR / "erp-rates.pdf")
-    if len(reader.pages) != 5 or "07 Sep 2026" not in reader.pages[0].extract_text():
+    reader = PdfReader(DATA_DIR / source["file"])
+    effective_date = datetime.fromisoformat(source["effectiveFrom"]).strftime("%d %b %Y")
+    if len(reader.pages) != 5 or effective_date not in reader.pages[0].extract_text():
         raise ValueError("Review the new source PDF and update its expected effective date/layout first")
-    rates = []
+    rates = {}
     source_cell_count = 0
     for page_number in range(4):
         items = text_items(reader.pages[page_number])
@@ -142,17 +143,25 @@ def extract_base_rates():
             for group_id in group_ids:
                 if group_id not in GROUP_LABELS:
                     raise ValueError(f"Unmapped rate group: {group_id}")
-                rates.append({"groupId": group_id, "start": start, "end": end, "amount": amount})
+                slot = (group_id, start, end)
+                if slot in rates:
+                    raise ValueError(f"Duplicate rate cell: {slot}")
+                rates[slot] = amount
             source_cell_count += 1
-    if source_cell_count != 294:
-        raise ValueError(f"Expected 294 nonblank source cells, extracted {source_cell_count}")
+    if source_cell_count != source["rateCellCount"]:
+        raise ValueError(f"{source['file']}: expected {source['rateCellCount']} rate cells, extracted {source_cell_count}")
+    return rates
+
+
+def compact_rates(cells):
     # Adjacent equal-price intervals are equivalent and need no extra runtime lookup.
     compact = []
-    for rate in sorted(rates, key=lambda rate: (rate["groupId"], rate["start"])):
-        if compact and all(compact[-1][key] == rate[key] for key in ("groupId", "amount")) and compact[-1]["end"] == rate["start"]:
-            compact[-1]["end"] = rate["end"]
+    for (group_id, start, end), amount in sorted(cells.items()):
+        previous = compact[-1] if compact else None
+        if previous and previous["groupId"] == group_id and previous["amount"] == amount and previous["end"] == start:
+            previous["end"] = end
         else:
-            compact.append(rate.copy())
+            compact.append({"groupId": group_id, "start": start, "end": end, "amount": amount})
     return compact
 
 
@@ -251,35 +260,57 @@ def main():
         {"id": group_id, "label": label, "gantryNos": group_id.split(",")}
         for group_id, label in GROUP_LABELS.items()
     ]
-    rates = extract_base_rates()
-    active_group_ids = {rate["groupId"] for rate in rates if rate["amount"] > 0}
     manifest = json.loads((DATA_DIR / "sources.json").read_text())
+    sources = manifest["sources"]
+    standard = sources["oneMotoringErpRatesPdf"]
+    holiday = sources["oneMotoringHolidayRatesPdf"]
+    standard_cells = extract_rate_cells(standard)
+    holiday_cells = extract_rate_cells(holiday)
+    rates = compact_rates(standard_cells)
+    # Both PDFs use the same time bands. A blank holiday cell overrides a charge with zero.
+    changed_cells = {
+        slot: holiday_cells.get(slot, 0)
+        for slot in standard_cells.keys() | holiday_cells.keys()
+        if holiday_cells.get(slot, 0) != standard_cells.get(slot, 0)
+    }
+    adjustments = [
+        {**rate, "fromDate": holiday["effectiveFrom"], "toDate": holiday["effectiveThrough"],
+         "reason": "December school-holiday rate"}
+        for rate in compact_rates(changed_cells)
+    ]
+    adjustments += [
+        {**rate, "estimated": True, "reason": "LTA's announced January rate (half-hour estimate)"}
+        for rate in sources["ltaNovember2026Revision"]["announcedRates"]
+    ]
+    active_group_ids = {rate["groupId"] for rate in rates + adjustments if rate["amount"] > 0}
     payload = {
         "meta": {
             "generatedAt": datetime.now(timezone.utc).isoformat(),
             "verifiedOn": manifest["verifiedOn"],
-            "ratesEffectiveFrom": "2026-09-07",
-            "ratesVerifiedThrough": manifest["verifiedOn"],
-            "nextReviewNote": "LTA expects its next rate review in mid-November 2026.",
+            "ratesEffectiveFrom": standard["effectiveFrom"],
+            "ratesVerifiedThrough": holiday["effectiveThrough"],
+            "nextReviewNote": "LTA has published half-hour changes for 4 January 2027. The detailed rate table is pending.",
             "vehicleClass": "Passenger cars, taxis and light goods vehicles",
-            "baseRateSource": "OneMotoring full ERP rate table, effective 7 September 2026",
-            "latestAdjustmentSource": "Full September 2026 rate table includes Orchard Cordon and June expressway revisions",
+            "baseRateSource": "Standard rates from 7 September 2026",
+            "holidayRateSource": "School-holiday rates from 23 November to 31 December 2026",
+            "latestAdjustmentSource": "LTA's November review and announced January increases",
             "gantrySource": "OneMotoring ERP markers retrieved 29 October 2026; LTA DataMall September 2026 ERP gantry geometry",
-            "sourceLinks": {key: source["url"] for key, source in manifest["sources"].items()},
+            "sourceLinks": {key: source["url"] for key, source in sources.items()},
             "notes": [
                 "All published weekday rates, including Orchard, and exact five-minute transition bands are included.",
                 "Saturdays, Sundays and published Singapore public holidays have no ERP charges under this verified schedule.",
                 "Holiday-eve closure is applied at 13:00 for New Year, Chinese New Year, Deepavali and Christmas; conflicting LTA guidance on Hari Raya eves is flagged.",
                 "Orchard gantries share a tariff but are separate charging locations; expressway gantry sets are counted once per trip.",
                 "Routes and crossing times are estimates. Physical gantry removal does not establish removal of an ERP charging location.",
-                "Dates outside the verified schedule use the current table as a projection; future quarterly and school-holiday changes are not yet known.",
+                "The school-holiday table applies from 23 November to 31 December 2026.",
+                "Projections from 4 January 2027 use standard rates and LTA's two announced increases. The revised time slots use half-hour estimates until LTA publishes the detailed table.",
             ],
         },
         "calendar": json.loads((DATA_DIR / "calendar.json").read_text()),
         "groups": groups,
         "gantries": build_gantries(active_group_ids),
         "baseRates": rates,
-        "adjustments": [],
+        "adjustments": adjustments,
     }
     (PUBLIC_DATA_DIR / "erp-data.json").write_text(json.dumps(payload, indent=2) + "\n")
     print(

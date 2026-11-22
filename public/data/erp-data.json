@@ -1,16 +1,19 @@
 {
   "meta": {
-    "generatedAt": "2026-10-29T10:09:32.664698+00:00",
-    "verifiedOn": "2026-10-29",
+    "generatedAt": "2026-11-22T17:05:13.518407+00:00",
+    "verifiedOn": "2026-11-23",
     "ratesEffectiveFrom": "2026-09-07",
-    "ratesVerifiedThrough": "2026-10-29",
-    "nextReviewNote": "LTA expects its next rate review in mid-November 2026.",
+    "ratesVerifiedThrough": "2026-12-31",
+    "nextReviewNote": "LTA has published half-hour changes for 4 January 2027. The detailed rate table is pending.",
     "vehicleClass": "Passenger cars, taxis and light goods vehicles",
-    "baseRateSource": "OneMotoring full ERP rate table, effective 7 September 2026",
-    "latestAdjustmentSource": "Full September 2026 rate table includes Orchard Cordon and June expressway revisions",
+    "baseRateSource": "Standard rates from 7 September 2026",
+    "holidayRateSource": "School-holiday rates from 23 November to 31 December 2026",
+    "latestAdjustmentSource": "LTA's November review and announced January increases",
     "gantrySource": "OneMotoring ERP markers retrieved 29 October 2026; LTA DataMall September 2026 ERP gantry geometry",
     "sourceLinks": {
       "oneMotoringErpRatesPdf": "https://onemotoring.lta.gov.sg/content/dam/onemotoring/Driving/ERP/ERP_rates_tables/2026.09.03-20260626-1PCU_ERP_Rates_Report.20260623170433.pdf",
+      "oneMotoringHolidayRatesPdf": "https://onemotoring.lta.gov.sg/content/dam/onemotoring/Driving/ERP/ERP_rates_tables/2026.11.21-ERP%20Rates_23%20Nov%20to%2031%20Dec%202026.pdf",
+      "ltaNovember2026Revision": "https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/11/news-releases/revised-erp-rates-from-23-nov-26.html",
       "ltaSeptember2026Revision": "https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/8/news-releases/revised-erp-rates-from-7-september-2026.html",
       "oneMotoringErpGuide": "https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/ERP/ERP.html",
       "oneMotoringErpKml": "https://onemotoring.lta.gov.sg/mapapp/kml/erp-kml/erp-kml-0.kml",
@@ -27,7 +30,8 @@
       "Holiday-eve closure is applied at 13:00 for New Year, Chinese New Year, Deepavali and Christmas; conflicting LTA guidance on Hari Raya eves is flagged.",
       "Orchard gantries share a tariff but are separate charging locations; expressway gantry sets are counted once per trip.",
       "Routes and crossing times are estimates. Physical gantry removal does not establish removal of an ERP charging location.",
-      "Dates outside the verified schedule use the current table as a projection; future quarterly and school-holiday changes are not yet known."
+      "The school-holiday table applies from 23 November to 31 December 2026.",
+      "Projections from 4 January 2027 use standard rates and LTA's two announced increases. The revised time slots use half-hour estimates until LTA publishes the detailed table."
     ]
   },
   "calendar": {
@@ -3244,5 +3248,654 @@
       "amount": 0.5
     }
   ],
-  "adjustments": []
+  "adjustments": [
+    {
+      "groupId": "31,33,34",
+      "start": "07:30",
+      "end": "07:35",
+      "amount": 0.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "31,33,34",
+      "start": "07:35",
+      "end": "08:00",
+      "amount": 1.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "31,33,34",
+      "start": "08:00",
+      "end": "08:05",
+      "amount": 2.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "31,33,34",
+      "start": "08:05",
+      "end": "08:30",
+      "amount": 3.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "31,33,34",
+      "start": "08:30",
+      "end": "08:35",
+      "amount": 3.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "31,33,34",
+      "start": "08:35",
+      "end": "08:55",
+      "amount": 4.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "31,33,34",
+      "start": "08:55",
+      "end": "09:00",
+      "amount": 3.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "31,33,34",
+      "start": "09:00",
+      "end": "09:25",
+      "amount": 3.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "31,33,34",
+      "start": "09:25",
+      "end": "09:30",
+      "amount": 2.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "31,33,34",
+      "start": "09:30",
+      "end": "09:55",
+      "amount": 2.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "31,33,34",
+      "start": "09:55",
+      "end": "10:00",
+      "amount": 1.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "32,45",
+      "start": "07:00",
+      "end": "07:30",
+      "amount": 0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "32,45",
+      "start": "07:30",
+      "end": "07:35",
+      "amount": 0.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "32,45",
+      "start": "07:35",
+      "end": "08:00",
+      "amount": 1.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "32,45",
+      "start": "08:00",
+      "end": "08:05",
+      "amount": 1.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "35",
+      "start": "07:00",
+      "end": "07:05",
+      "amount": 0.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "35",
+      "start": "07:05",
+      "end": "08:00",
+      "amount": 1.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "35",
+      "start": "08:00",
+      "end": "08:05",
+      "amount": 2.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "36",
+      "start": "08:55",
+      "end": "09:00",
+      "amount": 1.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "36",
+      "start": "09:00",
+      "end": "09:30",
+      "amount": 0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "37,38",
+      "start": "07:55",
+      "end": "08:00",
+      "amount": 1.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "37,38",
+      "start": "08:00",
+      "end": "08:30",
+      "amount": 1.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "37,38",
+      "start": "08:55",
+      "end": "09:00",
+      "amount": 0.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "37,38",
+      "start": "09:00",
+      "end": "09:30",
+      "amount": 0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "42",
+      "start": "07:30",
+      "end": "07:35",
+      "amount": 0.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "42",
+      "start": "07:35",
+      "end": "08:00",
+      "amount": 1.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "42",
+      "start": "08:00",
+      "end": "08:05",
+      "amount": 2.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "42",
+      "start": "08:05",
+      "end": "08:30",
+      "amount": 3.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "42",
+      "start": "08:30",
+      "end": "08:35",
+      "amount": 3.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "42",
+      "start": "08:35",
+      "end": "08:55",
+      "amount": 4.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "42",
+      "start": "08:55",
+      "end": "09:00",
+      "amount": 3.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "42",
+      "start": "09:00",
+      "end": "09:25",
+      "amount": 3.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "42",
+      "start": "09:25",
+      "end": "09:30",
+      "amount": 2.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "42",
+      "start": "09:30",
+      "end": "09:55",
+      "amount": 2.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "42",
+      "start": "09:55",
+      "end": "10:00",
+      "amount": 1.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "46,67",
+      "start": "17:55",
+      "end": "18:00",
+      "amount": 3.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "46,67",
+      "start": "18:00",
+      "end": "18:55",
+      "amount": 3.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "46,67",
+      "start": "18:55",
+      "end": "19:00",
+      "amount": 2.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "46,67",
+      "start": "19:00",
+      "end": "19:25",
+      "amount": 2.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "46,67",
+      "start": "19:25",
+      "end": "19:30",
+      "amount": 1.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "46,67",
+      "start": "19:30",
+      "end": "20:00",
+      "amount": 0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "50",
+      "start": "07:00",
+      "end": "07:30",
+      "amount": 0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "50",
+      "start": "07:30",
+      "end": "07:35",
+      "amount": 1.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "50",
+      "start": "07:35",
+      "end": "08:00",
+      "amount": 3.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "50",
+      "start": "08:00",
+      "end": "08:05",
+      "amount": 3.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "50",
+      "start": "08:05",
+      "end": "08:30",
+      "amount": 4.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "50",
+      "start": "08:30",
+      "end": "08:35",
+      "amount": 4.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "50",
+      "start": "08:35",
+      "end": "08:55",
+      "amount": 5.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "50",
+      "start": "08:55",
+      "end": "09:00",
+      "amount": 3.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "50",
+      "start": "09:00",
+      "end": "09:25",
+      "amount": 1.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "50",
+      "start": "09:25",
+      "end": "09:30",
+      "amount": 0.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "50",
+      "start": "09:30",
+      "end": "10:00",
+      "amount": 0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "51",
+      "start": "17:55",
+      "end": "18:00",
+      "amount": 0.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "51",
+      "start": "18:00",
+      "end": "19:00",
+      "amount": 0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "52,53,74",
+      "start": "07:30",
+      "end": "07:35",
+      "amount": 2.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "52,53,74",
+      "start": "07:35",
+      "end": "07:55",
+      "amount": 4.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "52,53,74",
+      "start": "07:55",
+      "end": "08:00",
+      "amount": 3.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "52,53,74",
+      "start": "08:30",
+      "end": "08:35",
+      "amount": 2.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "52,53,74",
+      "start": "08:35",
+      "end": "08:55",
+      "amount": 3.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "52,53,74",
+      "start": "08:55",
+      "end": "09:00",
+      "amount": 2.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "52,53,74",
+      "start": "09:00",
+      "end": "09:25",
+      "amount": 2.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "52,53,74",
+      "start": "09:25",
+      "end": "09:30",
+      "amount": 1.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "52,53,74",
+      "start": "09:30",
+      "end": "09:55",
+      "amount": 1.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "52,53,74",
+      "start": "09:55",
+      "end": "10:00",
+      "amount": 0.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "65",
+      "start": "07:30",
+      "end": "08:00",
+      "amount": 0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "65",
+      "start": "08:00",
+      "end": "08:05",
+      "amount": 0.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "68",
+      "start": "07:30",
+      "end": "07:35",
+      "amount": 0.5,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "68",
+      "start": "07:35",
+      "end": "08:00",
+      "amount": 1.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "68",
+      "start": "08:00",
+      "end": "08:05",
+      "amount": 2.0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "92,93",
+      "start": "18:30",
+      "end": "19:00",
+      "amount": 0,
+      "fromDate": "2026-11-23",
+      "toDate": "2026-12-31",
+      "reason": "December school-holiday rate"
+    },
+    {
+      "groupId": "32,45",
+      "start": "08:30",
+      "end": "09:00",
+      "amount": 5,
+      "fromDate": "2027-01-04",
+      "estimated": true,
+      "reason": "LTA's announced January rate (half-hour estimate)"
+    },
+    {
+      "groupId": "51",
+      "start": "17:00",
+      "end": "17:30",
+      "amount": 1,
+      "fromDate": "2027-01-04",
+      "estimated": true,
+      "reason": "LTA's announced January rate (half-hour estimate)"
+    }
+  ]
 }

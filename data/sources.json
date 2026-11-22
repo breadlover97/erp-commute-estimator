@@ -1,12 +1,30 @@
 {
-  "verifiedOn": "2026-10-29",
+  "verifiedOn": "2026-11-23",
   "sources": {
     "oneMotoringErpRatesPdf": {
       "url": "https://onemotoring.lta.gov.sg/content/dam/onemotoring/Driving/ERP/ERP_rates_tables/2026.09.03-20260626-1PCU_ERP_Rates_Report.20260623170433.pdf",
       "effectiveFrom": "2026-09-07",
+      "rateCellCount": 294,
       "file": "erp-rates.pdf",
       "sha256": "698957274233ce7ffb22dae2a66129fb0b8b3fca1866176eb0c31fd192e29098",
       "bytes": 29413
+    },
+    "oneMotoringHolidayRatesPdf": {
+      "url": "https://onemotoring.lta.gov.sg/content/dam/onemotoring/Driving/ERP/ERP_rates_tables/2026.11.21-ERP%20Rates_23%20Nov%20to%2031%20Dec%202026.pdf",
+      "effectiveFrom": "2026-11-23",
+      "effectiveThrough": "2026-12-31",
+      "rateCellCount": 264,
+      "file": "erp-rates-2026-11-23.pdf",
+      "sha256": "6c19e77d6e0b4cc12beb235349576d51248e88d9aa1e36567c7cc3389f211d78",
+      "bytes": 29266
+    },
+    "ltaNovember2026Revision": {
+      "url": "https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/11/news-releases/revised-erp-rates-from-23-nov-26.html",
+      "publishedOn": "2026-11-16",
+      "announcedRates": [
+        { "groupId": "32,45", "start": "08:30", "end": "09:00", "amount": 5, "fromDate": "2027-01-04" },
+        { "groupId": "51", "start": "17:00", "end": "17:30", "amount": 1, "fromDate": "2027-01-04" }
+      ]
     },
     "ltaSeptember2026Revision": {
       "url": "https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/8/news-releases/revised-erp-rates-from-7-september-2026.html",
@@ -14,7 +32,7 @@
     },
     "oneMotoringErpGuide": {
       "url": "https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/ERP/ERP.html",
-      "pageUpdatedOn": "2026-10-27"
+      "pageUpdatedOn": "2026-11-21"
     },
     "oneMotoringErpKml": {
       "url": "https://onemotoring.lta.gov.sg/mapapp/kml/erp-kml/erp-kml-0.kml",

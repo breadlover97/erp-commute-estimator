@@ -47,7 +47,7 @@ api.state.currentPlan.tripMode='one-way';
 api.state.currentPlan.return=[];
 api.state.currentPlan.requestedDate=new Date('2027-12-31T09:00:00+08:00');
 api.renderWeeklyEstimate();
-assert.match(context.document.querySelector('#weekly-estimate-content').innerHTML,/unverified historical rates or calendar rules/,'A week crossing beyond the holiday calendar is qualified.');
+assert.match(context.document.querySelector('#weekly-estimate-content').innerHTML,/provisional rates or unverified calendar rules/,'A week crossing beyond the holiday calendar is qualified.');
 api.state.erpData=null;
 api.state.locationRequestId=9;
 api.applySavedCommute({startPoint:{...points[0],label:'Saved start'},endPoint:{...points[1],label:'Saved end'},time:'09:00',timeMode:'arrive',vehicleType:'car',arrivalBuffer:10,earlyFlexibility:15,tripMode:'return',returnTime:'17:00',returnDayOffset:1});

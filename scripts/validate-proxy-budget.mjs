@@ -16,11 +16,13 @@ const originalNow = Date.now;
 let now = originalNow();
 let calls = 0;
 let cooldown = false;
+let redirect = false;
 try {
   Date.now = () => now;
   globalThis.fetch = async (url, options) => {
     calls++;
-    assert.equal(options.redirect, "error");
+    assert.equal(options.redirect, "manual");
+    if (redirect) return Response.redirect("https://elsewhere.invalid/");
     if (cooldown) return new Response(null, { status: 429, headers: { "Retry-After": "12" } });
     return Response.json(url.includes("/search") ? { results: [] } : { route_geometry: "fixture" });
   };
@@ -44,6 +46,10 @@ try {
   assert.equal(calls, 121, "The isolate respects the provider cooldown");
   now += 12_000;
   assert.equal((await search(context(address + "place", "new-client"))).status, 200);
+  redirect = true;
+  const beforeRedirect = calls;
+  assert.equal((await route(context(journey, "client-a"))).status, 504);
+  assert.equal(calls, beforeRedirect + 1, "A redirect is rejected before a second credentialed request");
 } finally {
   globalThis.fetch = originalFetch;
   Date.now = originalNow;

@@ -18,7 +18,12 @@ export async function fetchWithinBudget(client, url, options) {
   const fromClient = recent.filter((entry) => entry.client === client);
   if (fromClient.length >= 30) throw limited(fromClient[0].time + WINDOW_MS, now);
   recent.push({ client, time: now });
-  const response = await fetch(url, { ...options, redirect: "error" });
+  // workerd supports manual and follow. Never forward credentials to a redirect target.
+  const response = await fetch(url, { ...options, redirect: "manual" });
+  if (response.status >= 300 && response.status < 400) {
+    await response.body?.cancel();
+    throw new Error("Unexpected OneMap redirect");
+  }
   if (response.status === 429) {
     const header = response.headers.get("Retry-After") || "";
     const delay = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();

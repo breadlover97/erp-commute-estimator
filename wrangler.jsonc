@@ -1,5 +1,17 @@
 {
   "name": "erp-commute-estimator",
   "compatibility_date": "2026-05-14",
-  "pages_build_output_dir": "public"
+  "pages_build_output_dir": "public",
+  "d1_databases": [
+    {
+      "binding": "ONEMAP_BUDGET",
+      "database_name": "erp-onemap-budget",
+      "database_id": "8f5f59cd-8ba2-4e83-9147-68e6afd46b96"
+    }
+  ],
+  "env": {
+    "preview": {
+      "d1_databases": []
+    }
+  }
 }

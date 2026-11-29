@@ -1,10 +1,10 @@
 {
   "meta": {
-    "generatedAt": "2026-11-22T17:05:13.518407+00:00",
-    "verifiedOn": "2026-11-23",
+    "generatedAt": "2026-11-29T15:10:43Z",
+    "verifiedOn": "2026-11-29",
     "ratesEffectiveFrom": "2026-09-07",
-    "ratesVerifiedThrough": "2026-12-31",
-    "nextReviewNote": "LTA has published half-hour changes for 4 January 2027. The detailed rate table is pending.",
+    "ratesVerifiedThrough": "2027-01-03",
+    "nextReviewNote": "From 4 January 2027 the calculator uses standard rates and LTA\u2019s two announced increases. The detailed five-minute rates for those changes are pending.",
     "vehicleClass": "Passenger cars, taxis and light goods vehicles",
     "baseRateSource": "Standard rates from 7 September 2026",
     "holidayRateSource": "School-holiday rates from 23 November to 31 December 2026",
@@ -30,7 +30,7 @@
       "Holiday-eve closure is applied at 13:00 for New Year, Chinese New Year, Deepavali and Christmas; conflicting LTA guidance on Hari Raya eves is flagged.",
       "Orchard gantries share a tariff but are separate charging locations; expressway gantry sets are counted once per trip.",
       "Routes and crossing times are estimates. Physical gantry removal does not establish removal of an ERP charging location.",
-      "The school-holiday table applies from 23 November to 31 December 2026.",
+      "School-holiday rates end on 31 December 2026. ERP is free on the 1 January public holiday and the 2\u20133 January weekend.",
       "Projections from 4 January 2027 use standard rates and LTA's two announced increases. The revised time slots use half-hour estimates until LTA publishes the detailed table."
     ]
   },

@@ -1,6 +1,6 @@
 # ERP dataset and refresh procedure
 
-Verified **23 November 2026** against official sources. The OneMotoring school-holiday table applies **23 November to 31 December 2026**, inclusive. `sources.json` records the source URLs, dates, sizes and SHA-256 hashes used to generate `public/data/erp-data.json`.
+On **29 November 2026**, OneMotoring’s download page listed the September and school-holiday rate tables. Both PDFs matched the SHA-256 hashes in `sources.json`. The school-holiday table applies **23 November to 31 December 2026**, inclusive.
 
 ## Rates
 
@@ -10,7 +10,7 @@ Verified **23 November 2026** against official sources. The OneMotoring school-h
 - [LTA revision announced 31 August](https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/8/news-releases/revised-erp-rates-from-7-september-2026.html): Orchard Cordon resumed weekday charging from 7 September across 11 locations. The detailed PDFs include S$0.50 periods from 11:00 to 11:05 and 18:55 to 19:00, with S$1 applying between them.
 - [OneMotoring operating rules](https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/ERP/ERP.html), page updated 21 November: ERP is free on Saturdays, Sundays and public holidays. Slot starts are inclusive and ends are exclusive. The Saturday columns in both PDFs are blank.
 
-Detailed rates cover trips from 7 September to 31 December 2026. Estimates outside that range include a coverage notice.
+Detailed tariff tables cover 7 September to 31 December 2026. On 31 December, charging ends at 13:00. The free period continues through Friday 1 January (New Year’s Day), Saturday 2 January and Sunday 3 January under the published operating rules. The calculator starts projecting the restored weekday schedule at gantry crossings on Monday 4 January. [OneMotoring operating rules](https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/ERP/ERP.html) · [MOM public holidays for 2027](https://www.mom.gov.sg/newsroom/press-releases/2026/0618-public-holidays-for-2027)
 
 ## Locations
 
@@ -41,7 +41,7 @@ npm run validate:data
 To download fresh copies of the four inputs, run `npm run fetch:gantries`. It checks the file signatures, byte counts and SHA-256 hashes before replacing any files.
 
 1. Review the current OneMotoring and DataMall listings, latest LTA release, PDF pages and MOM calendar. For a new release, record the source filenames, URLs, byte counts, SHA-256 hashes, effective dates, verification date and expected rate-cell and ERP feature counts in `sources.json`. Set `generatedAt` to the release's generation timestamp so rebuilds reproduce the published metadata.
-2. Review PDF column headers, gantry references and time bands before comparing rate cells. Incorporate the full January schedule when it becomes available.
-3. Regenerate the dataset, update the source assertions and run the app checks. Verify exact start and end boundaries at affected locations before publishing.
+2. For the full January table, keep both earlier PDFs so historical trips still use their original schedules. Extract the new PDF with `extract_rate_cells` after checking column headers, gantry references, effective date and layout. Compare its full timetable against the September baseline and apply differences from the effective date, including zero-charge and five-minute intervals. Replace the two provisional January overrides at the same time, since an earlier matching override takes precedence in the engine.
+3. Regenerate the dataset, update the verified coverage dates, source links, projection notices and client data version. Keep the checks for the December closure and 1–3 January. Replace the January half-hour expectations in `validate-calculations.mjs` with expectations taken from the published table and verify exact start and end boundaries. Run `npm run check` and `npm run build`.
 
 `validate-data.mjs` checks source hashes, geographic coverage, non-overlapping time bands, holidays and independently read rates. `validate-calculations.mjs` exercises date changes, vehicle multipliers, route totals and holiday-eve cutoffs through the shared calculation engine.

@@ -9,8 +9,8 @@ const timeMinutes = (clock) => Number(clock.slice(0, 2)) * 60 + Number(clock.sli
 
 assert.equal(data.meta.ratesEffectiveFrom, "2026-09-07");
 assert.equal(data.meta.verifiedOn, manifest.verifiedOn);
-assert.equal(data.meta.verifiedOn, "2026-11-23");
-assert.equal(data.meta.ratesVerifiedThrough, "2026-12-31");
+assert.ok(data.meta.verifiedOn >= "2026-11-29");
+assert.equal(data.meta.ratesVerifiedThrough, "2027-01-03");
 assert.equal(groupIds.size, data.groups.length, "Duplicate group ID");
 assert.equal(data.gantries.length, 78, "Expected all current OneMotoring map markers");
 assert.equal(new Set(data.gantries.map((gantry) => gantry.id)).size, data.gantries.length);

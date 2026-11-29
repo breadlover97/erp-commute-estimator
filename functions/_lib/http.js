@@ -17,6 +17,9 @@ export function crossSiteResponse(request) {
 }
 
 export function oneMapErrorResponse(error) {
+  if (error.code === "onemap_budget_unavailable") {
+    return jsonResponse({ error: "OneMap is temporarily unavailable.", code: error.code }, 503, { "Retry-After": "5" });
+  }
   if (error.retryAfter) {
     return jsonResponse({ error: "Too many requests. Please try again shortly.", code: "onemap_rate_limited" },
       429, { "Retry-After": String(error.retryAfter) });

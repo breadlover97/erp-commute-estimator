@@ -2,7 +2,7 @@ import io
 import json
 import re
 import zipfile
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from html import unescape
 from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree as ET
@@ -256,6 +256,7 @@ def main():
     ]
     manifest = json.loads((DATA_DIR / "sources.json").read_text())
     sources = manifest["sources"]
+    calendar = json.loads((DATA_DIR / "calendar.json").read_text())
     standard = sources["oneMotoringErpRatesPdf"]
     holiday = sources["oneMotoringHolidayRatesPdf"]
     standard_cells = extract_rate_cells(standard)
@@ -276,14 +277,23 @@ def main():
         {**rate, "estimated": True, "reason": "LTA's announced January rate (half-hour estimate)"}
         for rate in sources["ltaNovember2026Revision"]["announcedRates"]
     ]
+    # The detailed table ends on 31 December. The New Year holiday and
+    # weekend that follow also have confirmed zero charges.
+    verified_through = date.fromisoformat(holiday["effectiveThrough"])
+    january_start = min(date.fromisoformat(rate["fromDate"]) for rate in sources["ltaNovember2026Revision"]["announcedRates"])
+    while verified_through + timedelta(days=1) < january_start:
+        following = verified_through + timedelta(days=1)
+        if following.weekday() < 5 and following.isoformat() not in calendar["publicHolidays"]:
+            break
+        verified_through = following
     active_group_ids = {rate["groupId"] for rate in rates + adjustments if rate["amount"] > 0}
     payload = {
         "meta": {
             "generatedAt": manifest["generatedAt"],
             "verifiedOn": manifest["verifiedOn"],
             "ratesEffectiveFrom": standard["effectiveFrom"],
-            "ratesVerifiedThrough": holiday["effectiveThrough"],
-            "nextReviewNote": "LTA has published half-hour changes for 4 January 2027. The detailed rate table is pending.",
+            "ratesVerifiedThrough": verified_through.isoformat(),
+            "nextReviewNote": "From 4 January 2027 the calculator uses standard rates and LTA’s two announced increases. The detailed five-minute rates for those changes are pending.",
             "vehicleClass": "Passenger cars, taxis and light goods vehicles",
             "baseRateSource": "Standard rates from 7 September 2026",
             "holidayRateSource": "School-holiday rates from 23 November to 31 December 2026",
@@ -296,11 +306,11 @@ def main():
                 "Holiday-eve closure is applied at 13:00 for New Year, Chinese New Year, Deepavali and Christmas; conflicting LTA guidance on Hari Raya eves is flagged.",
                 "Orchard gantries share a tariff but are separate charging locations; expressway gantry sets are counted once per trip.",
                 "Routes and crossing times are estimates. Physical gantry removal does not establish removal of an ERP charging location.",
-                "The school-holiday table applies from 23 November to 31 December 2026.",
+                "School-holiday rates end on 31 December 2026. ERP is free on the 1 January public holiday and the 2–3 January weekend.",
                 "Projections from 4 January 2027 use standard rates and LTA's two announced increases. The revised time slots use half-hour estimates until LTA publishes the detailed table.",
             ],
         },
-        "calendar": json.loads((DATA_DIR / "calendar.json").read_text()),
+        "calendar": calendar,
         "groups": groups,
         "gantries": build_gantries(
             active_group_ids, DATA_DIR / sources["oneMotoringErpKml"]["file"],

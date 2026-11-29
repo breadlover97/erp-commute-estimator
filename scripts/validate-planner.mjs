@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createBudgetDatabase } from './d1-test-harness.mjs';
 import { defaultTripTiming, singaporeClock, singaporeDateTime, singaporeDateValue, normalizeOneMapResults } from '../public/planner-utils.js';
 import { onRequestGet } from '../functions/api/search.js';
 assert.deepEqual(defaultTripTiming(new Date('2026-10-29T15:59:59Z')), {date:'2026-10-30',time:'09:00',mode:'arrive'});
@@ -17,6 +18,8 @@ assert.deepEqual(normalizeOneMapResults({ results: [null, {}, addressOnly, locat
 assert.equal((await onRequestGet({request:new Request('https://example.com/api/search?q=ab'),env:{}})).status,400);
 assert.equal((await onRequestGet({request:new Request('https://example.com/api/search?q=toa', {headers:{'Sec-Fetch-Site':'cross-site'}}),env:{}})).status,403);
 const originalFetch=globalThis.fetch;
+const database=createBudgetDatabase();
+const env={ONEMAP_API_TOKEN:'test-token', ONEMAP_BUDGET:database.binding};
 let calls=0;
 globalThis.fetch=async (url,options)=>{
   calls++;
@@ -26,14 +29,14 @@ globalThis.fetch=async (url,options)=>{
 };
 try {
   const request=new Request('https://example.com/api/search?q=123456');
-  const response=await onRequestGet({request,env:{ONEMAP_API_TOKEN:'test-token'}});
+  const response=await onRequestGet({request,env});
   assert.equal(response.status,200);
   const payload=await response.json();
   assert.equal(payload.results[0].lat,1.332);
   assert.ok(!JSON.stringify(payload).includes('test-token'));
-  await onRequestGet({request,env:{ONEMAP_API_TOKEN:'test-token'}});
+  await onRequestGet({request,env});
   assert.equal(calls,1,'Repeated searches reuse cached results');
-} finally { globalThis.fetch=originalFetch; }
+} finally { globalThis.fetch=originalFetch; database.sqlite.close(); }
 assert.equal((await onRequestGet({request:new Request('https://example.com/api/search?q=unconfigured'),env:{}})).status,503);
 console.log('Planner and address-search validation passed');
 

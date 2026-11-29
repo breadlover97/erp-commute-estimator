@@ -62,6 +62,32 @@ for (const [group, day, time, vehicle, expected, label] of cases) {
   assert.equal(lookupErpRate(data, group, day, hours * 60 + minutes, vehicles[vehicle]).amount, expected, label);
 }
 
+// Check each five-minute tariff band through the holiday rollover, including
+// locations whose December override was a zero. The November announcement
+// supplies only the two half-hour exceptions to the standard timetable.
+const rolloverDays = ["2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04"];
+let rolloverChecks = 0;
+for (const { id } of data.groups) {
+  const standard = data.baseRates.filter((rate) => rate.groupId === id);
+  const holiday = data.adjustments.filter((rate) => rate.groupId === id && rate.toDate === "2026-12-31");
+  for (let minute = 0; minute < 1440; minute += 5) {
+    const clock = [Math.floor(minute / 60), minute % 60].map((part) => String(part).padStart(2, "0")).join(":");
+    const inBand = (rate) => rate.start <= clock && clock < rate.end;
+    const baseAmount = standard.find(inBand)?.amount ?? 0;
+    const decemberAmount = minute < 780 ? holiday.find(inBand)?.amount ?? baseAmount : 0;
+    let januaryAmount = baseAmount;
+    if (id === "32,45" && minute >= 510 && minute < 540) januaryAmount = 5;
+    if (id === "51" && minute >= 1020 && minute < 1050) januaryAmount = 1;
+    const expected = [decemberAmount, 0, 0, 0, januaryAmount];
+    for (const [index, date] of rolloverDays.entries()) {
+      const rate = lookupErpRate(data, id, date, minute, vehicles.car);
+      assert.equal(rate.amount, expected[index], `${id} ${date} ${clock} rollover amount`);
+      assert.equal(rate.estimated, date === "2027-01-04", `${id} ${date} ${clock} coverage`);
+      rolloverChecks++;
+    }
+  }
+}
+
 const trip = (matches, day, time, vehicle = "car") => api.calculateTrip(
   { durationSeconds: 1800 }, matches, singaporeDateTime(day, time), vehicle, "Outbound",
 );
@@ -83,6 +109,13 @@ const beforeCutoff = trip([match("12", 0)], "2026-12-31", "12:59");
 const afterCutoff = trip([match("12", 0.5)], "2026-12-31", "12:59");
 assert.equal(beforeCutoff.total, 1);
 assert.equal(afterCutoff.total, 0, "Holiday-eve cutoff applies at gantry crossing, not departure");
+const renderCoverage = vm.runInContext("renderEstimateCoverage", context);
+const coverage = context.document.querySelector("#estimate-coverage");
+renderCoverage([{ trip: trip([match("50", 0.5)], "2027-01-03", "08:30") }]);
+assert.equal(coverage.hidden, true, "The free New Year weekend is covered by confirmed operating rules.");
+renderCoverage([{ trip: trip([match("50", 0.5)], "2027-01-04", "08:30") }]);
+assert.match(coverage.textContent, /Projected rates/);
+assert.equal(coverage.className, "estimate-coverage", "A projected weekday schedule has a visible coverage warning.");
 const eveRows = vm.runInContext('buildErpRateRows("12", "2026-12-31", "car")', context);
 assert.equal(eveRows.find((row) => row.start <= 779 && 779 < row.end).amount, 1);
 assert.equal(eveRows.find((row) => row.start <= 780 && 780 < row.end).amount, 0,
@@ -101,7 +134,7 @@ assert.equal(lookupErpRate(data, "32,45", "2027-01-04", 510, vehicles.car).estim
 const uncertainEve = lookupErpRate(data, "12", "2027-03-09", 840, vehicles.car);
 assert.equal(uncertainEve.amount, 1);
 assert.equal(uncertainEve.estimated, true, "Conflicting official eve guidance is qualified, not silently free");
-console.log(`Current ERP calculations passed: ${cases.length} rate/vehicle/calendar cases plus crossing, return and gantry-group regressions`);
+console.log(`Current ERP calculations passed: ${cases.length} rate/vehicle/calendar cases, ${rolloverChecks} year-end tariff checks, plus crossing, return and gantry-group regressions`);
 
 function match(groupId, progressRatio, gantryNo) {
   const gantry = data.gantries.find((item) => item.groupId === groupId && (!gantryNo || item.gantryNo === gantryNo));

@@ -18,7 +18,7 @@ async function getOneMapToken(env, { signal, client, forceRefresh = false }) {
       cachedPassword === env.ONEMAP_PASSWORD && cachedExpiry - REFRESH_BUFFER_MS > now) {
     return { token: cachedToken };
   }
-  const response = await fetchWithinBudget(client, AUTH_ENDPOINT, {
+  const response = await fetchWithinBudget(env, client, AUTH_ENDPOINT, {
     method: "POST",
     signal,
     headers: { Accept: "application/json", "Content-Type": "application/json" },
@@ -52,7 +52,7 @@ export async function fetchOneMapJson(url, { env, request, timeoutMs = 4800 }) {
       return { response: new Response(null, { status: 503 }), payload: token };
     }
     const fetchPayload = async () => {
-      const response = await fetchWithinBudget(client, String(url), {
+      const response = await fetchWithinBudget(env, client, String(url), {
         signal: controller.signal,
         headers: { Accept: "application/json", Authorization: token.token },
       });

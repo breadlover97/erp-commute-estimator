@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createBudgetDatabase } from "./d1-test-harness.mjs";
 import { loadAppForTest } from "./app-test-harness.mjs";
 import vm from "node:vm";
 import { departureForMode, lookupErpRate } from "../public/lib/erp-engine.js";
@@ -134,6 +135,7 @@ els.start.events.keydown({ key: "Enter", preventDefault() {} });
 assert.equal(context.selectedSuggestion.label, "Keyboard choice", "Keyboard selection uses the highlighted address");
 
 const originalFetch = globalThis.fetch;
+const database = createBudgetDatabase();
 const request = (query) => new Request(`https://example.com/api/routes/onemap?${query}`);
 try {
   let fetchCalls = 0;
@@ -156,12 +158,14 @@ try {
     assert.equal(options.headers.Authorization, "token2");
     return Response.json({ route_geometry: "abc", route_summary: {} });
   };
-  response = await onRequestGet({ request: request("start=1.3,103.8&end=1.4,103.9"), env: { ONEMAP_EMAIL: "test@example.invalid", ONEMAP_PASSWORD: "test-only" } });
+  response = await onRequestGet({ request: request("start=1.3,103.8&end=1.4,103.9"), env: { ONEMAP_BUDGET: database.binding, ONEMAP_EMAIL: "test@example.invalid", ONEMAP_PASSWORD: "test-only" } });
   assert.equal(response.status, 200);
   assert.equal(authCalls, 2, "An expired cached token is refreshed once");
   assert.equal(routeCalls, 2);
+  assert.equal(database.sqlite.prepare("SELECT used FROM onemap_budget").get().used, 4,
+    "Token refresh and route retries each consume a shared upstream allowance");
   globalThis.fetch = async () => { throw Error("network unavailable"); };
-  response = await onRequestGet({ request: request("start=1.3,103.8&end=1.4,103.9"), env: { ONEMAP_API_TOKEN: "test-only" } });
+  response = await onRequestGet({ request: request("start=1.3,103.8&end=1.4,103.9"), env: { ONEMAP_BUDGET: database.binding, ONEMAP_API_TOKEN: "test-only" } });
   assert.equal(response.status, 504, "Upstream failure returns JSON, not an unhandled exception");
-} finally { globalThis.fetch = originalFetch; }
+} finally { globalThis.fetch = originalFetch; database.sqlite.close(); }
 console.log("Shipped engine, arrival mode, routing cache/cancellation, and OneMap proxy validation passed");

@@ -58,6 +58,9 @@ export function lookupErpRate(data, groupId, dateString, minutes, vehicle) {
   const adjustment = index.adjustments.get(groupId)?.find(active);
   if (adjustment) return result(adjustment.amount, adjustment.reason, adjustment.estimated);
   const rate = index.baseRates.get(groupId)?.find(active);
+  if (dateString > data.meta?.ratesVerifiedThrough) {
+    return result(rate?.amount ?? 0, "Projected from the standard weekday schedule", true);
+  }
   return rate ? result(rate.amount, "Weekday rate") : result(0, "No active ERP rate");
 }
 

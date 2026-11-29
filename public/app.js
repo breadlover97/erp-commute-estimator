@@ -15,7 +15,7 @@ const GANTRY_LINE_INTERIOR_BUFFER_T = 0.12;
 const DIRECTION_TOLERANCE_DEGREES = 75;
 const COMPETING_GANTRY_PROGRESS_WINDOW_METERS = 45;
 const COMPETING_GANTRY_SPATIAL_WINDOW_METERS = 55;
-const DATA_VERSION = "2026-11-23";
+const DATA_VERSION = "2026-11-29";
 const ADDRESS_STORAGE_KEY = "erpRecentPlaces";
 const addressCache = new Map();
 const SINGAPORE_MAP_BOUNDS = [
@@ -2680,10 +2680,10 @@ function renderEstimateCoverage(legs) {
     const cutoff = singaporeDateTime(date, "13:00").getTime();
     return leg.trip.arrivalDate.getTime() >= cutoff && leg.trip.departureDate.getTime() < cutoff + 11 * 3600000;
   }))) messages.push("LTA's Hari Raya eve cutoff guidance differs between sources. Standard rates are shown; check OneMotoring before travel.");
-  note.className = messages.length ? "estimate-coverage" : "estimate-note";
   if (dates.some((date) => date > meta.ratesVerifiedThrough)) {
     messages.push(meta.nextReviewNote ? `Projected rates. ${meta.nextReviewNote}` : "Projected rates may change before travel.");
   }
+  note.className = messages.length ? "estimate-coverage" : "estimate-note";
   note.textContent = messages.join(" ");
   note.hidden = !messages.length;
 }

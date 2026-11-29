@@ -33,7 +33,9 @@ Google Maps links open directions between the selected endpoints. Google recalcu
 - `functions/_lib/onemap.js`: shared server-side token refresh and bounded requests.
 - Leaflet and a 17-icon Lucide SVG sprite are served locally with their licenses under `public/vendor`.
 
-Each running Pages isolate limits outbound OneMap requests across both endpoints to 30 per client and 120 in total per rolling minute, including token requests and retries. Cached address results skip the upstream call. When OneMap returns HTTP 429, the isolate pauses outbound requests and returns a retry time. Limits reset when an isolate restarts.
+The production Pages Functions reserve a permit in a shared D1 database before each outbound OneMap call, including authentication and retries. All instances share rolling 60-second limits of 30 calls per client IP and 120 in total. Cache hits use no permits. An upstream HTTP 429 sets a shared cooldown, and storage failure stops new upstream calls. One database row holds up to 120 timestamped, salted client tags and a UTC day counter. It contains no addresses or raw IPs.
+
+The 40,000-permit daily limit leaves room under D1's free allowance of 100,000 rows written per UTC day, including an additional cooldown write for each admitted call. Rejections leave the row untouched. D1 allowances are shared with the rest of the Cloudflare account. [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/)
 
 Slow routing providers are cancelled after usable alternatives arrive. The app caches route matching, calculates gantry details only when opened, rejects stale requests and keeps time calculations in Singapore time regardless of the visitor's timezone.
 
@@ -47,7 +49,7 @@ Provider references: [Valhalla route API](https://valhalla.github.io/valhalla/ap
 
 ## Data and limitations
 
-Rates were checked **23 November 2026**. The calculator uses the complete OneMotoring school-holiday table for **23 November to 31 December 2026** and the September standard table for earlier covered dates. From **4 January 2027**, estimates use the standard rates and LTA's two announced half-hour increases while the detailed January table is pending. The dataset includes 78 locations, 33 with active charges, the published five-minute transition bands and the 2026/2027 MOM holiday calendars. See [data/SOURCES.md](data/SOURCES.md) for sources and refresh instructions.
+Rates were checked **29 November 2026**. The calculator selects rates by the Singapore date and time of each gantry crossing. School-holiday rates apply from **23 November to 31 December 2026**. ERP closes at 1 pm on New Year’s Eve and is free from **1 to 3 January 2027** for the public holiday and weekend. From **Monday 4 January**, the standard rates resume. The two announced rates per passenger car unit are S$5 on PIE at Kallang Bahru/Bendemeer from 08:30 to 09:00, and S$1 on northbound CTE before PIE from 17:00 to 17:30. The five-minute transitions for those changes remain provisional until OneMotoring publishes its detailed table. The dataset covers 78 locations, including 33 with active charges. [Rate sources and refresh instructions](data/SOURCES.md)
 
 Travel times use public route geometry and exclude live traffic. The calculator estimates road direction and gantry crossing times, so actual charges may differ. Dates before 7 September 2026 use the September rates with a notice. Estimates flag conflicting official guidance for Hari Raya holiday eves. Charging locations follow LTA's tariff tables through the ERP 2 transition.
 
@@ -56,16 +58,19 @@ Travel times use public route geometry and exclude live traffic. The calculator 
 ```sh
 npm run check
 npm run build
+wrangler d1 migrations apply ONEMAP_BUDGET --local
 npm run dev
 ```
 
-`dev` requires Wrangler 4 and serves on `http://127.0.0.1:4173`. Copy `.dev.vars.example` to `.dev.vars` and fill in local OneMap credentials for authenticated address/routing APIs; never commit credentials. `npm run serve` offers a static-only preview without Pages Functions.
+The validation scripts use Node 22.13 or newer with built-in SQLite. `dev` requires Wrangler 4 and serves on `http://127.0.0.1:4173`. Copy `.dev.vars.example` to `.dev.vars` and fill in local OneMap credentials for authenticated address/routing APIs; never commit credentials. `npm run serve` offers a static-only preview without Pages Functions.
 
 Validation runs independent official-rate checks, geometry regressions against the shipped matcher, current-rate and crossing calculations, arrival/midnight and request-lifecycle tests, route cache/cancellation tests, mocked OneMap proxy/search tests, and dedicated zero-ERP search/provider/integration regressions (candidate diversity, exclusion retries, failures, arrival boundaries, return legs and stale completions). The tests use Node's built-in APIs and do not send real credentials.
 
 ## Deployment
 
 The existing Cloudflare Pages project is `erp-commute-estimator`, production branch `main`, assets `public/`, Functions `functions/`.
+
+Production uses the `ONEMAP_BUDGET` D1 binding from `wrangler.jsonc`. Apply database migrations before deploying Functions that use a new schema. Preview deployments have no production database binding.
 
 Production OneMap secrets: `ONEMAP_EMAIL` and `ONEMAP_PASSWORD`. `ONEMAP_API_TOKEN` remains a fallback if refresh credentials are unavailable. Credentials never enter the browser.
 
@@ -74,4 +79,4 @@ npm run check
 wrangler pages deploy public --project-name erp-commute-estimator --branch main
 ```
 
-Preview environment secrets are separate from production. Verify search and routing in the destination environment. An authenticated Cloudflare Pages Direct Upload API deployment is also supported: compile the Pages Functions with Wrangler, upload assets using the project upload token, and deploy the matching manifest, worker and headers.
+Preview environment secrets are separate from production. Verify search and routing in the destination environment. An authenticated Cloudflare Pages Direct Upload API deployment is also supported: compile the Pages Functions with Wrangler, upload assets using the project upload token, and deploy the matching manifest, worker and headers. Include the production D1 binding in the compiled Worker metadata.

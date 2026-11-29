@@ -129,12 +129,13 @@ assert.equal(api.state.routeSelectionToRestore.zeroReturn, true);
 assert.equal(api.state.routeSelectionToRestore.outbound, "3");
 context.window.location.href = "https://example.com/?outZero=1";
 context.FormData = class { get() { return "depart"; } };
+const sharedParams = () => new URLSearchParams(new URL(api.buildShareUrl()).hash.slice(6));
 shared.restoreZeroRoutes.outbound = true;
-assert.equal(new URL(vm.runInContext("buildShareUrl()", context)).searchParams.get("outZero"), "1", "Initial URL rewrite preserves pending semantic selection");
+assert.equal(sharedParams().get("outZero"), "1", "Sharing preserves pending semantic selection");
 shared.restoreZeroRoutes.outbound = false;
-assert.equal(new URL(vm.runInContext("buildShareUrl()", context)).searchParams.get("outZero"), null, "An ordinary selection clears the semantic flag");
+assert.equal(sharedParams().get("outZero"), null, "An ordinary selection clears the semantic flag");
 api.state.selectedRoutes.outbound = 3;
-assert.equal(new URL(vm.runInContext("buildShareUrl()", context)).searchParams.get("outZero"), "1", "Chosen zero option shares by meaning as well as index");
+assert.equal(sharedParams().get("outZero"), "1", "Chosen zero option shares by meaning as well as index");
 
 // Controllable provider for out-of-order completion. Keep the production
 // search orchestration intact and replace only its injected service + rendering.
@@ -143,7 +144,7 @@ const lifecycle = await loadAppForTest(data, {
   createZeroErpSearch: () => (start, end, options) => new Promise((resolve, reject) => pending.push({ start, end, options, resolve, reject })),
 });
 vm.runInContext(`globalThis.renders = []; globalThis.shares = 0;
-  renderPlan = (options) => renders.push(options); replaceUrlWithShareState = () => shares++;
+  renderPlan = (options) => renders.push(options); window.history.replaceState = () => shares++;
   closeErpDetail = () => {}; clearRouteLayers = () => {}; renderInitialResults = () => {};`, lifecycle);
 const live = lifecycle.api;
 const activate = (p) => { live.state.currentPlan = p; live.state.routeRequestId += 1; return live.state.routeRequestId; };

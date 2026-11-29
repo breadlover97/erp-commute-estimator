@@ -14,7 +14,7 @@ vm.runInContext(`
   requireConfirmedAddress = async (type) => state.address[type];
   fetchDrivingRoutes = async (_start, _end, {onCandidates}) => { onCandidates([...globalThis.routes]); return globalThis.routes; };
   renderPlan = () => { globalThis.renders = (globalThis.renders || 0) + 1; };
-  replaceUrlWithShareState = () => {};
+  window.history.replaceState = () => { throw Error("Estimating a trip should leave the address bar private"); };
   focusResultsAfterEstimate = () => { globalThis.focuses = (globalThis.focuses || 0) + 1; };
   searchPlanForZeroErp = async () => {};
 `,context);
@@ -41,6 +41,7 @@ vm.runInContext('syncReturnDateIfBeforeDeparture()',context);
 assert.equal(api.els.returnTime.value,'08:55','Return auto-adjustment respects the buffered arrival.');
 
 api.state.currentPlan.returnDeparture=new Date('2026-11-08T17:00:00+08:00');
+context.document.querySelector('#weekly-estimate').open=true;
 assert.doesNotThrow(()=>api.renderWeeklyEstimate(),'An unsupported weekly projection never breaks valid individual route results.');
 assert.match(context.document.querySelector('#weekly-estimate-content').textContent,/unavailable for this return schedule/);
 api.state.currentPlan.tripMode='one-way';
@@ -56,4 +57,22 @@ assert.equal(api.state.autoEstimateOnReady,true);
 assert.equal(api.els.arrivalBuffer.value,'10');
 assert.equal(api.els.earlyFlexibility.value,'15');
 assert.equal(new Date(api.els.returnDate.value)-new Date(api.els.date.value),86400000);
+
+api.state.erpData = data;
+api.els.date.value = api.els.returnDate.value = '2026-10-30';
+api.els.time.value = '09:00';
+api.els.returnTime.value = '09:25';
+context.FormData = class { get() { return 'depart'; } };
+context.routes = [preserved, route];
+api.state.timingRoutesToRestore = { outbound: preserved };
+api.state.currentPlan = null;
+await submit({ preventDefault() {} });
+assert.deepEqual(Array.from(api.state.currentPlan?.outbound || [], (option) => option.route.durationSeconds), [1200],
+  'A 20-minute outbound route fits a 25-minute turnaround even when the alternatives and previous selection take 30 minutes.');
+assert.equal(api.state.currentPlan.outbound[api.state.selectedRoutes.outbound].index, 0);
+api.els.returnTime.value = '09:20';
+api.state.currentPlan = null;
+await submit({ preventDefault() {} });
+assert.equal(api.state.currentPlan, null, 'An outbound arrival exactly at the return departure is ineligible.');
+assert.match(api.els.status.textContent, /after the outbound journey finishes/);
 console.log('Planner flow validated: buffered return feasibility, route-preserving time application, no automatic mobile collapse, weekly error isolation/coverage and saved-trip geolocation cancellation.');

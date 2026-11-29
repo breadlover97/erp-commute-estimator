@@ -8,33 +8,34 @@
     <meta name="theme-color" content="#f5f7f8" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="./styles.css?v=2026-10-29" />
+    <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <a class="skip-link" href="#route-form">Skip to trip planner</a>
     <main class="app-shell">
       <section class="planner-panel" aria-label="Trip planner">
         <header class="topbar">
-          <div class="brand"><span class="brand-mark" aria-hidden="true"><i data-lucide="route"></i></span><span>ERP Calculator</span><span class="country-label">SG</span></div>
+          <div class="brand"><span class="brand-mark" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#route"></use></svg></span><span>ERP Calculator</span><span class="country-label">SG</span></div>
           <h1 class="sr-only">Singapore ERP commute planner</h1>
         </header>
 
         <section id="saved-commutes" class="saved-commutes" aria-label="Saved trips"></section>
         <details id="planner-editor" class="planner-editor" open>
-          <summary id="trip-summary" class="trip-summary" hidden><span>Trip details</span><span class="edit-trip-label">Edit trip<i data-lucide="pencil" aria-hidden="true"></i></span></summary>
-        <form id="route-form" class="route-form">
+          <summary id="trip-summary" class="trip-summary" hidden><span>Trip details</span><span class="edit-trip-label">Edit trip<svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#pencil"></use></svg></span></summary>
+        <form id="route-form" class="route-form" method="dialog">
+          <noscript>Enable JavaScript to search addresses and calculate a trip.</noscript>
           <section class="route-card" aria-label="Route endpoints">
             <div class="field route-field start-field">
-              <div class="field-heading"><label for="start-input">From</label><button id="use-location" class="text-button" type="button"><i data-lucide="locate-fixed"></i>Use my location</button></div>
-              <div class="location-input"><i data-lucide="circle" aria-hidden="true"></i><input id="start-input" name="start" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="start-suggestions" aria-expanded="false" placeholder="Address, place or postal code" required /></div>
+              <div class="field-heading"><label for="start-input">From</label><button id="use-location" class="text-button" type="button"><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#locate-fixed"></use></svg>Use my location</button></div>
+              <div class="location-input"><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#circle"></use></svg><input id="start-input" name="start" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="start-suggestions" aria-expanded="false" placeholder="Address, place or postal code" required /></div>
               <small class="address-confirmation" id="start-confirmation"></small>
               <div class="address-suggestions" id="start-suggestions" role="listbox" aria-label="Start suggestions"></div>
               <div class="recent-locations" id="start-recent" aria-label="Recent start locations"></div>
             </div>
-            <div class="route-connector"><span aria-hidden="true"></span><button id="swap-button" class="icon-button route-swap" type="button" aria-label="Swap start and destination"><i data-lucide="arrow-up-down"></i></button></div>
+            <div class="route-connector"><span aria-hidden="true"></span><button id="swap-button" class="icon-button route-swap" type="button" aria-label="Swap start and destination"><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#arrow-up-down"></use></svg></button></div>
             <div class="field route-field destination-field">
               <label for="destination-input">To</label>
-              <div class="location-input"><i data-lucide="map-pin" aria-hidden="true"></i><input id="destination-input" name="destination" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="destination-suggestions" aria-expanded="false" placeholder="Where are you heading?" required /></div>
+              <div class="location-input"><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#map-pin"></use></svg><input id="destination-input" name="destination" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="destination-suggestions" aria-expanded="false" placeholder="Where are you heading?" required /></div>
               <small class="address-confirmation" id="destination-confirmation"></small>
               <div class="address-suggestions" id="destination-suggestions" role="listbox" aria-label="Destination suggestions"></div>
               <div class="recent-locations" id="destination-recent" aria-label="Recent destinations"></div>
@@ -60,7 +61,7 @@
               <p id="slider-help" class="slider-help">Slide in 15-minute steps, or use − / + to fine-tune.</p>
             </div>
             <details id="exact-timing" class="exact-timing">
-              <summary><span>Change date or enter time</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+              <summary><span>Change date or enter time</span><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#chevron-down"></use></svg></summary>
               <div class="exact-timing-content">
                 <div class="date-shortcuts" aria-label="Quick date selection"><button type="button" data-date-shortcut="0" aria-pressed="false">Today</button><button type="button" data-date-shortcut="1" aria-pressed="true">Tomorrow</button></div>
                 <div class="time-grid">
@@ -72,7 +73,7 @@
           </section>
 
           <details id="trip-options" class="trip-options">
-            <summary><span><i data-lucide="sliders-horizontal" aria-hidden="true"></i>Trip preferences</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+            <summary><span><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#sliders-horizontal"></use></svg>Trip preferences</span><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#chevron-down"></use></svg></summary>
             <div class="trip-options-content">
               <label class="field"><span>Vehicle</span><select id="vehicle-type" name="vehicleType"><option value="car">Car / taxi / light goods</option><option value="motorcycle">Motorcycle</option><option value="heavy">Heavy goods / small bus</option><option value="very-heavy">Very heavy goods / big bus</option></select></label>
               <div class="preference-grid">
@@ -83,7 +84,7 @@
               <div class="return-controls" id="return-controls" hidden><div class="time-grid"><label class="field"><span>Return date</span><input id="return-date-input" type="date" /></label><label class="field"><span>Leave destination at</span><input id="return-time-input" type="time" step="300" /></label></div></div>
             </div>
           </details>
-          <div class="form-actions"><button class="primary-button" type="submit"><i data-lucide="route"></i>Estimate ERP<i data-lucide="arrow-right"></i></button><button class="secondary-button reset-button" id="reset-button" type="button" aria-label="Reset trip"><i data-lucide="rotate-ccw"></i><span>Reset</span></button></div>
+          <div class="form-actions"><button class="primary-button" type="submit"><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#route"></use></svg>Estimate ERP<svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#arrow-right"></use></svg></button><button class="secondary-button reset-button" id="reset-button" type="button" aria-label="Reset trip"><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#rotate-ccw"></use></svg><span>Reset</span></button></div>
           <p class="form-note">Times are in Singapore time. Estimates exclude live traffic.</p>
         </form>
         </details>
@@ -94,36 +95,34 @@
       <section class="map-panel" id="map-panel" aria-label="Map and route">
         <div id="map"></div>
         <div class="map-label"><span class="live-dot" aria-hidden="true"></span>Singapore <span>· ERP map</span></div>
-        <details class="map-controls" aria-label="Map layers and settings"><summary aria-label="Map options"><i data-lucide="layers"></i><span>Map options</span></summary><div class="map-controls-content">
-          <select id="map-source" hidden aria-label="Map style"><option value="osm">OpenStreetMap</option></select>
+        <details class="map-controls" aria-label="Map layers and settings"><summary aria-label="Map options"><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#layers"></use></svg><span>Map options</span></summary><div class="map-controls-content">
           <label class="toggle-row"><input id="show-all-gantries" type="checkbox" /><span>Show all ERP markers</span></label>
-          <button type="button" class="secondary-button fit-route-control" id="fit-route-button"><i data-lucide="scan"></i>Fit route</button>
-          <button type="button" class="secondary-button map-share-control" id="share-button"><i data-lucide="share-2"></i>Share trip</button>
+          <button type="button" class="secondary-button fit-route-control" id="fit-route-button"><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#scan"></use></svg>Fit route</button>
+          <button type="button" class="secondary-button map-share-control" id="share-button"><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#share-2"></use></svg>Share trip</button>
           <div class="map-legend" aria-label="Map legend"><span><i class="legend-line route"></i>Route</span><span><i class="legend-line return-route"></i>Return</span><span><i class="legend-dot priced"></i>Priced ERP</span><span><i class="legend-dot matched"></i>On route</span><span><i class="legend-dot all"></i>Other</span></div>
         </div></details>
         <div class="status-bar" id="status-bar" role="status" aria-live="polite">Choose your start and destination to see your route.</div>
-        <aside class="map-result-dock" id="map-result-dock" hidden aria-label="Selected route estimate"><div><span>Estimated ERP</span><strong id="map-dock-total">S$0.00</strong></div><div><small id="map-dock-meta">--</small><small id="map-dock-provider">--</small></div></aside>
-        <aside class="erp-detail-panel" id="erp-detail-panel" hidden aria-label="ERP gantry details"><header><span>ERP gantry details</span><button type="button" class="icon-button" id="erp-detail-close" aria-label="Close ERP gantry details"><i data-lucide="x"></i></button></header><div id="erp-detail-content"></div></aside>
+        <aside class="erp-detail-panel" id="erp-detail-panel" hidden aria-label="ERP gantry details"><header><span>ERP gantry details</span><button type="button" class="icon-button" id="erp-detail-close" aria-label="Close ERP gantry details"><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#x"></use></svg></button></header><div id="erp-detail-content"></div></aside>
       </section>
 
       <section class="insights-panel" aria-label="ERP estimate results">
         <section class="results-section route-options-section" id="route-options-section" hidden><div class="section-heading"><div class="section-heading-copy"><h2>Choose your route</h2><span id="route-options-note">Compare time and estimated ERP.</span></div></div><div class="route-options" id="route-options"></div></section>
-        <section class="recommendation" id="recommendation" hidden><div class="recommendation-icon" aria-hidden="true"><i data-lucide="sparkles"></i></div><div><span>Suggested timing</span><strong id="recommendation-title"></strong><p id="recommendation-copy"></p><div class="recommendation-options" id="recommendation-options" hidden></div></div></section>
+        <section class="recommendation" id="recommendation" hidden><div class="recommendation-icon" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#sparkles"></use></svg></div><div><span>Suggested timing</span><strong id="recommendation-title"></strong><p id="recommendation-copy"></p><div class="recommendation-options" id="recommendation-options" hidden></div></div></section>
         <section class="trip-breakdown" id="trip-breakdown" hidden aria-label="Return trip breakdown"></section>
-        <details id="route-details" class="detail-disclosure" hidden><summary><span><strong>Route details</strong><small>Roads, routing source and estimate assumptions.</small></span><i data-lucide="chevron-down" aria-hidden="true"></i></summary><p class="route-provider-indicator" id="route-provider"></p><div id="route-detail-content"></div></details>
-        <details id="weekly-estimate" class="detail-disclosure" hidden><summary><span><strong>Weekly ERP estimate</strong><small>Plan the cost of your regular commute.</small></span><i data-lucide="chevron-down" aria-hidden="true"></i></summary><div id="weekly-estimate-content"></div></details>
-        <details class="results-section detail-disclosure"><summary><span><strong>ERP gantries on route</strong><small>View individual charges and timings.</small></span><i data-lucide="chevron-down"></i></summary><div class="gantry-list" id="gantry-list"><div class="empty-state">Your gantry breakdown will appear here.</div></div></details>
-        <details class="source-section detail-disclosure" aria-label="Data sources and assumptions"><summary><span><strong>Data &amp; sources</strong><small id="source-generated">Loading source metadata.</small></span><i data-lucide="chevron-down"></i></summary><div class="source-list">
-          <a href="https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/ERP/ERP.html" target="_blank" rel="noopener noreferrer">OneMotoring ERP rates and information<i data-lucide="arrow-up-right"></i></a>
-          <a href="https://onemotoring.lta.gov.sg/mapapp/kml/erp-kml/erp-kml-0.kml" target="_blank" rel="noopener noreferrer">OneMotoring ERP map locations<i data-lucide="arrow-up-right"></i></a>
-          <a href="https://datamall.lta.gov.sg/content/datamall/en/static-data.html" target="_blank" rel="noopener noreferrer">LTA gantry geometry<i data-lucide="arrow-up-right"></i></a>
-          <a href="https://www.mom.gov.sg/employment-practices/public-holidays" target="_blank" rel="noopener noreferrer">MOM public holidays<i data-lucide="arrow-up-right"></i></a>
+        <details id="route-details" class="detail-disclosure" hidden><summary><span><strong>Route details</strong><small>Roads, routing source and estimate assumptions.</small></span><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#chevron-down"></use></svg></summary><p class="route-provider-indicator" id="route-provider"></p><div id="route-detail-content"></div></details>
+        <details id="weekly-estimate" class="detail-disclosure" hidden><summary><span><strong>Weekly ERP estimate</strong><small>Plan the cost of your regular commute.</small></span><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#chevron-down"></use></svg></summary><div id="weekly-estimate-content"></div></details>
+        <details class="results-section detail-disclosure"><summary><span><strong>ERP gantries on route</strong><small>View individual charges and timings.</small></span><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#chevron-down"></use></svg></summary><div class="gantry-list" id="gantry-list"><div class="empty-state">Your gantry breakdown will appear here.</div></div></details>
+        <details class="source-section detail-disclosure" aria-label="Data sources and assumptions"><summary><span><strong>Data &amp; sources</strong><small id="source-generated">Loading source metadata.</small></span><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#chevron-down"></use></svg></summary><div class="source-list">
+          <a href="https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/ERP/ERP.html" target="_blank" rel="noopener noreferrer">OneMotoring ERP rates and information<svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#arrow-up-right"></use></svg></a>
+          <a href="https://onemotoring.lta.gov.sg/mapapp/kml/erp-kml/erp-kml-0.kml" target="_blank" rel="noopener noreferrer">OneMotoring ERP map locations<svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#arrow-up-right"></use></svg></a>
+          <a href="https://datamall.lta.gov.sg/content/datamall/en/static-data.html" target="_blank" rel="noopener noreferrer">LTA gantry geometry<svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#arrow-up-right"></use></svg></a>
+          <a href="https://www.mom.gov.sg/employment-practices/public-holidays" target="_blank" rel="noopener noreferrer">MOM public holidays<svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#arrow-up-right"></use></svg></a>
         </div><p class="source-copy" id="source-copy">Estimates use official ERP rates and locations. Gantry matching uses route geometry and direction checks.</p></details>
         <footer class="site-credits"><p>Planning estimates only. Actual charges and travel times may differ.</p><p>© 2026 Ngim Tai Zhi. All rights reserved.</p></footer>
       </section>
     </main>
-    <script src="./vendor/leaflet/leaflet.js"></script>
-    <script src="./vendor/lucide/lucide.min.js"></script>
-    <script src="./app.js?v=2026-11-23" type="module"></script>
+    <script defer src="./vendor/leaflet/leaflet.js"></script>
+
+    <script src="./app.js" type="module"></script>
   </body>
 </html>

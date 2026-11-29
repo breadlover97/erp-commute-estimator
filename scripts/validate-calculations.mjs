@@ -91,6 +91,11 @@ const holidayRows = vm.runInContext('buildErpRateRows("50", "2026-11-23", "car")
 assert.equal(holidayRows.find((row) => row.start === 510).amount, 4.5);
 assert.equal(holidayRows.find((row) => row.start === 515).amount, 5,
   "The gantry rate table shows the new five-minute transition and peak");
+for (const minutes of [0, 419, 1200, 1439]) {
+  const detail = vm.runInContext(`erpDetailModel({ groupId: "50", dateString: "2026-11-23", vehicleType: "car", highlightMinutes: ${minutes} })`, context);
+  assert.equal(detail.activeRow.amount, 0, "Gantry details show the actual off-hours rate.");
+  assert.ok(detail.activeRow.start <= minutes && minutes < detail.activeRow.end, "The selected clock falls in the highlighted row.");
+}
 assert.equal(lookupErpRate(data, "32,45", "2027-01-04", 510, vehicles.car).estimated, true,
   "The January announcement has half-hour rates only");
 const uncertainEve = lookupErpRate(data, "12", "2027-03-09", 840, vehicles.car);

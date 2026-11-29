@@ -6,7 +6,7 @@ A lightweight Singapore commute planner, published at https://erp-commute-estima
 
 A fresh visit defaults to **arrive by 9:00 am tomorrow**, in Singapore time. Search by postal code, building or street, select a matching address (or use the keyboard), and estimate. Current location, focused recent places, short address labels and swap reduce repeat entry. The primary time slider moves in fifteen-minute steps, with large −15/+15 controls. The precise date/time editor is collapsed by default. Vehicle, arrival buffer, timing flexibility and return-trip settings are optional. Changing timing after an estimate recalculates automatically using cached route geometry.
 
-Results show departure/arrival times and decision cards comparing estimated ERP, drive time and the savings versus extra minutes. Near-identical same-price paths are consolidated only after ERP evaluation; the S$0 option remains visible. On mobile, explicit estimates collapse the form and show results before the map; adjusting the slider keeps the editor open. Timing comparisons are collapsed and respect the selected deadline and flexibility window (30 minutes by default). Suggested times can be applied without losing the selected route. Every estimate also searches for a **S$0 ERP route at the selected time**. Normal results appear first; a qualifying free option stays visible even if it is slower than the three usual alternatives. Outbound and return legs are searched separately. If none is found, the result says so clearly; a routing-service failure is reported separately. The share action includes the selected addresses and coordinates in the URL. Recent locations are stored only in the browser; current geolocation is not added to that history.
+Results show departure/arrival times and decision cards comparing estimated ERP, drive time and the savings versus extra minutes. Near-identical same-price paths are consolidated only after ERP evaluation; the S$0 option remains visible. On mobile, explicit estimates collapse the form and show results before the map; adjusting the slider keeps the editor open. Timing comparisons are collapsed and respect the selected deadline and flexibility window (30 minutes by default). Suggested times can be applied without losing the selected route. Every estimate also searches for a **S$0 ERP route at the selected time**. Normal results appear first; a qualifying free option stays visible even if it is slower than the three usual alternatives. Outbound and return legs are searched separately. If none is found, the result says so clearly; a routing-service failure is reported separately. Choosing Share trip creates a link with the addresses, coordinates and timing in its URL fragment. Ordinary estimates keep these details out of the address bar. Both current and older shared links restore the trip and then clear the address bar. Recent locations are stored only in the browser; current geolocation is not added to that history.
 
 ## Saved trips and commute features
 
@@ -24,13 +24,16 @@ Google Maps links open directions between the selected endpoints. Google recalcu
 - `public/lib/erp-engine.js`: indexed tariff/calendar calculations.
 - `public/lib/route-presentation.js`: route decision grouping, navigation URLs and time stepping.
 - `public/lib/commute-features.js`: explicit local saved trips and dated weekly estimates.
+- `public/lib/route-candidates.js` validates provider geometry and durations, decodes polylines and ranks route candidates.
 - `public/lib/route-service.js`: cancellable provider selection and bounded ten-minute route cache; retains the full candidate pool for ERP evaluation.
 - `public/lib/zero-erp-search.js`: bounded, cancellable search that evaluates each candidate at its actual estimated crossing times.
 - `public/lib/avoidance-provider.js`: shared Valhalla adapter with toll preference, directed road exclusions, request pacing and a geometry-only cache.
 - `functions/api/search.js`: authenticated OneMap address search, validation and bounded cache.
 - `functions/api/routes/onemap.js`: OneMap driving route proxy.
 - `functions/_lib/onemap.js`: shared server-side token refresh and bounded requests.
-- Pinned Leaflet and Lucide assets are served locally, with their licenses retained under `public/vendor`.
+- Leaflet and a 17-icon Lucide SVG sprite are served locally with their licenses under `public/vendor`.
+
+Each running Pages isolate limits outbound OneMap requests across both endpoints to 30 per client and 120 in total per rolling minute, including token requests and retries. Cached address results skip the upstream call. When OneMap returns HTTP 429, the isolate pauses outbound requests and returns a retry time. Limits reset when an isolate restarts.
 
 Slow routing providers are cancelled after usable alternatives arrive. The app caches route matching, calculates gantry details only when opened, rejects stale requests and keeps time calculations in Singapore time regardless of the visitor's timezone.
 

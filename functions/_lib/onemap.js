@@ -1,3 +1,5 @@
+import { fetchWithinBudget } from "./request-budget.js";
+
 const AUTH_ENDPOINT = "https://www.onemap.gov.sg/api/auth/post/getToken";
 const REFRESH_BUFFER_MS = 5 * 60 * 1000;
 let cachedToken = null;
@@ -6,7 +8,7 @@ let cachedEmail = null;
 let cachedPassword = null;
 
 // Only immutable token data is shared between requests, never request-owned I/O.
-export async function getOneMapToken(env, { signal, forceRefresh = false } = {}) {
+async function getOneMapToken(env, { signal, client, forceRefresh = false }) {
   if (!env.ONEMAP_EMAIL || !env.ONEMAP_PASSWORD) {
     if (env.ONEMAP_API_TOKEN) return { token: env.ONEMAP_API_TOKEN };
     return { code: "missing_onemap_credentials", error: "OneMap is not configured." };
@@ -16,7 +18,7 @@ export async function getOneMapToken(env, { signal, forceRefresh = false } = {})
       cachedPassword === env.ONEMAP_PASSWORD && cachedExpiry - REFRESH_BUFFER_MS > now) {
     return { token: cachedToken };
   }
-  const response = await fetch(AUTH_ENDPOINT, {
+  const response = await fetchWithinBudget(client, AUTH_ENDPOINT, {
     method: "POST",
     signal,
     headers: { Accept: "application/json", "Content-Type": "application/json" },
@@ -36,32 +38,33 @@ export async function getOneMapToken(env, { signal, forceRefresh = false } = {})
   return { token: cachedToken };
 }
 
-export async function fetchOneMapJson(url, { env, fetchOptions = {}, signal, timeoutMs = 4800 } = {}) {
+export async function fetchOneMapJson(url, { env, request, timeoutMs = 4800 }) {
+  const { signal } = request;
+  const client = request.headers.get("CF-Connecting-IP") || "unknown";
   const controller = new AbortController();
   const abort = () => controller.abort(signal?.reason);
   if (signal?.aborted) abort();
   else signal?.addEventListener("abort", abort, { once: true });
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    let token = await getOneMapToken(env, { signal: controller.signal });
+    let token = await getOneMapToken(env, { signal: controller.signal, client });
     if (!token.token) {
       return { response: new Response(null, { status: 503 }), payload: token };
     }
-    const request = async () => {
-      const response = await fetch(String(url), {
-        ...fetchOptions,
+    const fetchPayload = async () => {
+      const response = await fetchWithinBudget(client, String(url), {
         signal: controller.signal,
-        headers: { Accept: "application/json", ...fetchOptions.headers, Authorization: token.token },
+        headers: { Accept: "application/json", Authorization: token.token },
       });
       const payload = await response.json().catch(() => null);
       return { response, payload };
     };
-    let result = await request();
+    let result = await fetchPayload();
     const message = result.payload?.error || result.payload?.message || result.payload?.Message || "";
     const invalidToken = [401, 403].includes(result.response.status) || /token.*(?:expired|invalid)|(?:expired|invalid).*token/i.test(String(message));
     if (invalidToken && env.ONEMAP_EMAIL && env.ONEMAP_PASSWORD) {
-      token = await getOneMapToken(env, { forceRefresh: true, signal: controller.signal });
-      if (token.token) result = await request();
+      token = await getOneMapToken(env, { forceRefresh: true, signal: controller.signal, client });
+      if (token.token) result = await fetchPayload();
     }
     return result;
   } finally {

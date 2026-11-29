@@ -10,6 +10,10 @@ const location = { LATITUDE:'1.332', LONGITUDE:'103.847', BUILDING:'TEST BUILDIN
 const results = normalizeOneMapResults({results:[location, location, {...location,LATITUDE:NaN}, {...location,LONGITUDE:'0'}]});
 assert.equal(results.length,1);
 assert.equal(results[0].label,'TEST BUILDING, 123 TEST ROAD, Singapore 123456');
+const addressOnly = { LATITUDE:'1.36', LONGITUDE:'103.85', ADDRESS:'TEST PARK, SINGAPORE', POSTAL:'NIL' };
+assert.deepEqual(normalizeOneMapResults({ results: [null, {}, addressOnly, location] }, 1), [
+  { lat:1.36, lng:103.85, label:'TEST PARK, SINGAPORE', postal:'NIL' },
+], 'A malformed suggestion cannot hide a valid address supplied in the full-address field.');
 assert.equal((await onRequestGet({request:new Request('https://example.com/api/search?q=ab'),env:{}})).status,400);
 assert.equal((await onRequestGet({request:new Request('https://example.com/api/search?q=toa', {headers:{'Sec-Fetch-Site':'cross-site'}}),env:{}})).status,403);
 const originalFetch=globalThis.fetch;

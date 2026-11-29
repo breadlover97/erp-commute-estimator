@@ -31,18 +31,32 @@ export function displayTime(clock) {
 }
 
 export function normalizeOneMapResults(payload, limit = 5) {
+  if (!Array.isArray(payload?.results) || limit <= 0) return [];
   const seen = new Set();
-  return (Array.isArray(payload?.results) ? payload.results : []).flatMap((result) => {
-    const lat = Number(result.LATITUDE);
-    const lng = Number(result.LONGITUDE);
-    if (!isSingaporePoint({ lat, lng })) return [];
+  const results = [];
+  for (const result of payload.results) {
+    const lat = coordinateNumber(result?.LATITUDE);
+    const lng = coordinateNumber(result?.LONGITUDE);
+    if (!isSingaporePoint({ lat, lng })) continue;
     const key = `${lat.toFixed(5)},${lng.toFixed(5)}`;
-    if (seen.has(key)) return [];
+    if (seen.has(key)) continue;
     seen.add(key);
-    const building = result.BUILDING && result.BUILDING !== "NIL" ? result.BUILDING : "";
-    const street = [result.BLK_NO, result.ROAD_NAME].filter((part) => part && part !== "NIL").join(" ");
-    const postal = /^\d{6}$/.test(result.POSTAL) ? `Singapore ${result.POSTAL}` : "Singapore";
-    const label = [building, street, postal].filter(Boolean).join(", ");
-    return [{ lat, lng, label: label || result.ADDRESS, postal: result.POSTAL }];
-  }).slice(0, limit);
+    const street = [result.BLK_NO, result.ROAD_NAME].map(addressPart).filter(Boolean).join(" ");
+    const parts = [addressPart(result.BUILDING), street].filter(Boolean);
+    const postal = typeof result.POSTAL === "string" ? result.POSTAL : undefined;
+    const locality = /^\d{6}$/.test(postal) ? `Singapore ${postal}` : "Singapore";
+    const label = parts.length ? [...parts, locality].join(", ") : addressPart(result.ADDRESS) || locality;
+    results.push({ lat, lng, label, postal });
+    if (results.length >= limit) break;
+  }
+  return results;
+}
+
+function coordinateNumber(value) {
+  return typeof value === "string" || typeof value === "number" ? Number(value) : NaN;
+}
+
+function addressPart(value) {
+  const text = typeof value === "string" ? value.trim() : "";
+  return text === "NIL" ? "" : text;
 }

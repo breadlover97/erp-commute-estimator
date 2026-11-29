@@ -9,7 +9,14 @@ const rawSources = Object.entries(manifest.sources).filter(([, source]) => sourc
 const downloads = await Promise.all(rawSources.map(async ([key, source]) => {
   const response = await fetch(source.url, { signal: AbortSignal.timeout(30000) });
   if (!response.ok) throw new Error(`${key}: download failed (${response.status})`);
-  const bytes = Buffer.from(await response.arrayBuffer());
+  const bytes = Buffer.alloc(source.bytes);
+  let offset = 0;
+  for await (const chunk of response.body) {
+    if (chunk.length > bytes.length - offset) throw new Error(`${key}: download exceeds the reviewed size`);
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  if (offset !== bytes.length) throw new Error(`${key}: incomplete download, expected ${bytes.length} bytes`);
   const header = bytes.subarray(0, 120).toString();
   const expected = source.file.endsWith(".pdf") ? "%PDF-" : source.file.endsWith(".zip") ? "PK" : "<?xml";
   if (!header.startsWith(expected)) throw new Error(`${key}: expected ${expected} file, received unexpected content`);
@@ -23,4 +30,4 @@ for (const { source, bytes } of downloads) {
   await writeFile(new URL(`../data/${source.file}`, import.meta.url), bytes);
   console.log(`Verified and saved data/${source.file}`);
 }
-console.log("Run python3 scripts/convert-gantries.py, then python3 scripts/build-data.py and npm run validate:data.");
+console.log("Run .venv-data/bin/python scripts/build-data.py and npm run validate:data.");

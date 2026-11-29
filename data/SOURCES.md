@@ -15,7 +15,7 @@ Detailed rates cover trips from 7 September to 31 December 2026. Estimates outsi
 ## Locations
 
 - [OneMotoring ERP marker KML](https://onemotoring.lta.gov.sg/mapapp/kml/erp-kml/erp-kml-0.kml), downloaded 29 October: 78 official map markers.
-- [LTA DataMall September gantry shapefile](https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/ERPGantry_Sep2026.zip), listed on the [DataMall static datasets page](https://datamall.lta.gov.sg/content/datamall/en/static-data.html): converted from its supplied SVY21 projection to WGS84. The archive also includes non-ERP gantries with overlapping numbers, so conversion retains **type P only**, giving 106 ERP line features. `lta-gantry.geojson` is the reproducible conversion.
+- The builder reads the 106 **type P** ERP line features directly from the DataMall archive and projects their coordinates from SVY21 to WGS84. Other gantry types reuse ERP numbers. For each numbered marker, the builder uses the first matching ERP line in archive order. [September gantry shapefile](https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/ERPGantry_Sep2026.zip) · [DataMall listing](https://datamall.lta.gov.sg/content/datamall/en/static-data.html)
 - Every gantry with a positive published tariff has a marker: **33 active charging locations**, including all 11 Orchard entries. `isPriced` denotes a positive tariff somewhere in the current schedule; `groupId` also identifies published groups with no charge. Seven active CTE/KPE markers lack a matching numbered line in the geometry source; these retain authoritative KML coordinates and the existing direction-aware route approximation. No missing lines or direction values are invented.
 - [LTA's September ERP 2 transition release](https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/9/news-releases/new-road-markings-signs-erp-2-transition-oct-26.html) identifies 33 operational gantries. The calculator uses the published charging locations as gantry frames are removed during the transition.
 
@@ -29,21 +29,19 @@ Route matching is an estimate: map geometry, routing-provider road alignment, ne
 
 ## Reproduce and update
 
-The website has no runtime Python dependency. Python is only needed when maintaining source data:
+Use Python to rebuild the dataset from the four checked-in source files. The website itself runs in the browser.
 
 ```sh
 python3 -m venv .venv-data
 .venv-data/bin/pip install -r scripts/requirements-data.txt
-npm run fetch:gantries
-.venv-data/bin/python scripts/convert-gantries.py
 .venv-data/bin/python scripts/build-data.py
 npm run validate:data
 ```
 
-`fetch:gantries` retrieves the files listed in the manifest, checks signatures and hashes before writing, and fails if the upstream bytes differ. To adopt a new release:
+To download fresh copies of the four inputs, run `npm run fetch:gantries`. It checks the file signatures, byte counts and SHA-256 hashes before replacing any files.
 
-1. Review the current OneMotoring and DataMall listings, latest LTA release, PDF pages and MOM calendar. Record the new source URLs, effective dates, verification date, rate-cell counts and hashes in `sources.json`.
-2. Review PDF column headers, gantry references and time bands before comparing rate cells. Incorporate the full January schedule when it becomes available. Update the geometry converter's archive filename if the dataset month changes.
+1. Review the current OneMotoring and DataMall listings, latest LTA release, PDF pages and MOM calendar. For a new release, record the source filenames, URLs, byte counts, SHA-256 hashes, effective dates, verification date and expected rate-cell and ERP feature counts in `sources.json`. Set `generatedAt` to the release's generation timestamp so rebuilds reproduce the published metadata.
+2. Review PDF column headers, gantry references and time bands before comparing rate cells. Incorporate the full January schedule when it becomes available.
 3. Regenerate the dataset, update the source assertions and run the app checks. Verify exact start and end boundaries at affected locations before publishing.
 
 `validate-data.mjs` checks source hashes, geographic coverage, non-overlapping time bands, holidays and independently read rates. `validate-calculations.mjs` exercises date changes, vehicle multipliers, route totals and holiday-eve cutoffs through the shared calculation engine.

@@ -1,4 +1,5 @@
 {
+  "generatedAt": "2026-11-22T17:05:13.518407+00:00",
   "verifiedOn": "2026-11-23",
   "sources": {
     "oneMotoringErpRatesPdf": {
@@ -43,6 +44,7 @@
     "ltaGantryGeoJson": {
       "url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/ERPGantry_Sep2026.zip",
       "datasetMonth": "2026-09",
+      "erpFeatureCount": 106,
       "file": "lta-gantry-sep2026.zip",
       "sha256": "6c3fd0a705799caf8b246cf5d5b1cb643afc9c1a431818f53c1b42bee8a76351",
       "bytes": 70887

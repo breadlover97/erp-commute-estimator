@@ -1,16 +1,19 @@
+import io
 import json
 import re
+import zipfile
+from datetime import datetime
 from html import unescape
-from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree as ET
 
+import shapefile
 from pypdf import PdfReader
+from pyproj import Transformer
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
 PUBLIC_DATA_DIR = ROOT / "public" / "data"
-PUBLIC_DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 GROUP_LABELS = {
     "59": "Upper Boon Keng Road near Lorong 1 Geylang",
@@ -165,49 +168,41 @@ def compact_rates(cells):
     return compact
 
 
-def extract_field(description, field_name):
-    pattern = rf"<th>{re.escape(field_name)}</th>\s*<td>(.*?)</td>"
-    match = re.search(pattern, description)
-    if not match:
-        return None
-    value = re.sub(r"<.*?>", "", match.group(1)).strip()
-    return value or None
-
-
-def normalize_gantry_no(value):
-    if not value:
-        return None
-    match = re.fullmatch(r"OS0*(\d+)", value)
-    if match:
-        return match.group(1)
-    return value
-
-
 def strip_markup(value):
     return re.sub(r"\s+", " ", re.sub(r"<.*?>", " ", unescape(value))).strip()
 
 
-def midpoint(coordinates):
-    lon = sum(point[0] for point in coordinates) / len(coordinates)
-    lat = sum(point[1] for point in coordinates) / len(coordinates)
-    return [round(lat, 8), round(lon, 8)]
-
-
-def build_geojson_lines_by_gantry():
-    source = json.loads((DATA_DIR / "lta-gantry.geojson").read_text())
+def read_gantry_lines(source):
     lines_by_gantry = {}
-    for feature in source["features"]:
-        description = feature["properties"].get("Description", "")
-        raw_gantry_no = feature["properties"].get("GNTRY_NUM") or extract_field(description, "GNTRY_NUM")
-        if raw_gantry_no in {"UNK", ""}:
-            raw_gantry_no = None
-        gantry_no = normalize_gantry_no(raw_gantry_no)
-        if not gantry_no:
-            continue
-        coordinates = feature["geometry"]["coordinates"]
-        lines_by_gantry.setdefault(
-            gantry_no,
-            [[round(point[1], 8), round(point[0], 8)] for point in coordinates],
+    count = 0
+    with zipfile.ZipFile(DATA_DIR / source["file"]) as archive:
+        shapes = [PurePosixPath(name) for name in archive.namelist() if PurePosixPath(name).name == "Gantry.shp"]
+        if len(shapes) != 1:
+            raise ValueError("Expected one Gantry.shp in the DataMall archive")
+        shape = shapes[0]
+        components = {
+            ext: io.BytesIO(archive.read(str(shape.with_suffix(f".{ext}"))))
+            for ext in ("shp", "shx", "dbf")
+        }
+        projection = archive.read(str(shape.with_suffix(".prj"))).decode()
+        transform = Transformer.from_crs(projection, "EPSG:4326", always_xy=True)
+        with shapefile.Reader(**components) as reader:
+            for item in reader.iterShapeRecords():
+                # Other gantry types reuse ERP numbers. Keep the first matching ERP line.
+                if item.record["TYP_CD"] != "P":
+                    continue
+                count += 1
+                gantry_no = re.sub(r"^OS0*(\d+)$", r"\1", item.record["GNTRY_NUM"] or "")
+                if gantry_no in {"", "UNK"} or gantry_no in lines_by_gantry:
+                    continue
+                line = []
+                for x, y in item.shape.points:
+                    lon, lat = transform.transform(x, y)
+                    line.append([round(lat, 8), round(lon, 8)])
+                lines_by_gantry[gantry_no] = line
+    if count != source["erpFeatureCount"]:
+        raise ValueError(
+            f"{source['file']}: expected {source['erpFeatureCount']} ERP line features, found {count}"
         )
     return lines_by_gantry
 
@@ -219,16 +214,15 @@ def child_text(element, local_name):
     return ""
 
 
-def build_gantries(active_group_ids):
+def build_gantries(active_group_ids, kml_path, lines_by_gantry):
     gantry_to_group = {}
     for group_id in GROUP_LABELS:
         for number in group_id.split(","):
             gantry_to_group[number] = group_id
 
-    lines_by_gantry = build_geojson_lines_by_gantry()
     gantries = []
-    kml_root = ET.parse(DATA_DIR / "onemotoring-erp.kml").getroot()
-    for index, placemark in enumerate(kml_root.findall(".//{*}Placemark"), start=1):
+    kml_root = ET.parse(kml_path).getroot()
+    for placemark in kml_root.findall(".//{*}Placemark"):
         name_text = strip_markup(child_text(placemark, "name"))
         number_match = re.search(r"\((\d+)\)\s*$", name_text)
         if not number_match:
@@ -285,7 +279,7 @@ def main():
     active_group_ids = {rate["groupId"] for rate in rates + adjustments if rate["amount"] > 0}
     payload = {
         "meta": {
-            "generatedAt": datetime.now(timezone.utc).isoformat(),
+            "generatedAt": manifest["generatedAt"],
             "verifiedOn": manifest["verifiedOn"],
             "ratesEffectiveFrom": standard["effectiveFrom"],
             "ratesVerifiedThrough": holiday["effectiveThrough"],
@@ -308,10 +302,14 @@ def main():
         },
         "calendar": json.loads((DATA_DIR / "calendar.json").read_text()),
         "groups": groups,
-        "gantries": build_gantries(active_group_ids),
+        "gantries": build_gantries(
+            active_group_ids, DATA_DIR / sources["oneMotoringErpKml"]["file"],
+            read_gantry_lines(sources["ltaGantryGeoJson"]),
+        ),
         "baseRates": rates,
         "adjustments": adjustments,
     }
+    PUBLIC_DATA_DIR.mkdir(parents=True, exist_ok=True)
     (PUBLIC_DATA_DIR / "erp-data.json").write_text(json.dumps(payload, indent=2) + "\n")
     print(
         f"wrote public/data/erp-data.json with {len(payload['gantries'])} gantries, "

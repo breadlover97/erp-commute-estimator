@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import * as routePresentation from "../public/lib/route-presentation.js";
 import * as commuteFeatures from "../public/lib/commute-features.js";
+import * as routeCandidates from "../public/lib/route-candidates.js";
 import * as plannerUtils from "../public/planner-utils.js";
 import * as erpEngine from "../public/lib/erp-engine.js";
 import { createZeroErpSearch } from "../public/lib/zero-erp-search.js";
@@ -26,7 +27,7 @@ export async function loadAppForTest(data, overrides = {}) {
     querySelectorAll() { return []; }, createElement: element,
   };
   const context = vm.createContext({
-    ...plannerUtils, ...erpEngine, ...routePresentation, ...commuteFeatures, createRouteService, createZeroErpSearch, createAvoidanceProvider, console, URL, URLSearchParams, Date, Map, Set, WeakMap,
+    ...routeCandidates, ...plannerUtils, ...erpEngine, ...routePresentation, ...commuteFeatures, createRouteService, createZeroErpSearch, createAvoidanceProvider, console, URL, URLSearchParams, Date, Map, Set, WeakMap,
     AbortController, DOMException, document, FormData: class { get() { return "arrive"; } },
     window: { setTimeout, clearTimeout, history: { replaceState() {} }, location: { origin: "https://example.com", pathname: "/" } },
     ...overrides,

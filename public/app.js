@@ -1,5 +1,6 @@
 import { defaultTripTiming, relativeSingaporeDate, singaporeDateValue, singaporeClock, singaporeDateTime, isSingaporePoint, displayTime } from "./planner-utils.js";
 import { departureForMode, indexErpData, lookupErpRate } from "./lib/erp-engine.js";
+import { parseOneMapRoutes, parseOsrmRoutes, parseValhallaRoutes, rankRouteCandidates, routeEfficiencyScore, haversineMeters, toRadians } from "./lib/route-candidates.js";
 import { createRouteService } from "./lib/route-service.js";
 import { createZeroErpSearch } from "./lib/zero-erp-search.js";
 import { createAvoidanceProvider } from "./lib/avoidance-provider.js";
@@ -33,8 +34,6 @@ const ROUTE_COLORS = {
   outbound: ["#1267d6", "#b26200", "#7a4fd3"],
   return: ["#0d835c", "#c44e52", "#26758f"],
 };
-const ERP_RATE_TABLE_START_MINUTES = 7 * 60;
-const ERP_RATE_TABLE_END_MINUTES = 20 * 60;
 const MAX_ROUTE_OPTIONS = 3;
 const ROUTING_TIMEOUTS = {
   onemap: 5200,
@@ -61,48 +60,9 @@ const VEHICLE_TYPES = {
   },
 };
 
-const MAP_SOURCES = {
-  osm: {
-    label: "OpenStreetMap",
-    url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-    options: {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    },
-  },
-  "osm-hot": {
-    label: "OSM Humanitarian",
-    url: "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",
-    options: {
-      maxZoom: 19,
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, tiles &copy; HOT',
-    },
-  },
-  "carto-light": {
-    label: "Carto Light",
-    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-    options: {
-      maxZoom: 20,
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    },
-  },
-  "esri-imagery": {
-    label: "Esri Imagery",
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    options: {
-      maxZoom: 19,
-      attribution:
-        "Tiles &copy; Esri, Earthstar Geographics, and the GIS user community",
-    },
-  },
-};
-
 const state = {
   erpData: null,
   map: null,
-  baseLayer: null,
   allGantriesLayer: null,
   matchedGantriesLayer: null,
   routeLayerGroup: null,
@@ -154,7 +114,6 @@ const els = {
   vehicleType: document.querySelector("#vehicle-type"),
   arrivalBuffer: document.querySelector("#arrival-buffer"),
   earlyFlexibility: document.querySelector("#early-flexibility"),
-  mapSource: document.querySelector("#map-source"),
   showAllGantries: document.querySelector("#show-all-gantries"),
   fitRoute: document.querySelector("#fit-route-button"),
   share: document.querySelector("#share-button"),
@@ -172,10 +131,6 @@ const els = {
   routeOptionsSection: document.querySelector("#route-options-section"),
   routeOptions: document.querySelector("#route-options"),
   routeProvider: document.querySelector("#route-provider"),
-  mapResultDock: document.querySelector("#map-result-dock"),
-  mapDockTotal: document.querySelector("#map-dock-total"),
-  mapDockMeta: document.querySelector("#map-dock-meta"),
-  mapDockProvider: document.querySelector("#map-dock-provider"),
   tripBreakdown: document.querySelector("#trip-breakdown"),
   erpDetailPanel: document.querySelector("#erp-detail-panel"),
   erpDetailContent: document.querySelector("#erp-detail-content"),
@@ -190,8 +145,8 @@ init().catch((error) => {
 async function init() {
   setDefaultSingaporeDateTime();
   setReturnOffset(8);
-  initMap();
   hydrateFromUrl();
+  initMap();
   bindEvents();
   initPanelResizer();
   renderTripMode();
@@ -199,7 +154,6 @@ async function init() {
   renderRecentPlaces();
   initSavedCommutes();
   if (els.returnTrip.checked || els.vehicleType.value !== "car") document.querySelector("#trip-options").open = true;
-  window.lucide?.createIcons();
   // Address entry is interactive while the ERP table loads.
   state.erpData = await fetchJson(`./data/erp-data.json?v=${DATA_VERSION}`);
   renderSourceMetadata();
@@ -218,7 +172,6 @@ function bindEvents() {
     renderAllGantries();
     if (state.currentPlan || els.primaryButton.disabled) handleTimingChange();
   });
-  els.mapSource.addEventListener("change", () => setMapSource(els.mapSource.value));
   els.showAllGantries.addEventListener("change", () => {
     state.showAllGantries = els.showAllGantries.checked;
     renderAllGantries();
@@ -264,9 +217,12 @@ function bindEvents() {
   });
   document.querySelector("#weekly-estimate-content").addEventListener("change", (event) => {
     if (!event.target.matches("[data-weekday]")) return;
+    const day = event.target.dataset.weekday;
     state.weeklyDays = [...document.querySelectorAll("[data-weekday]:checked")].map((input) => Number(input.dataset.weekday));
     renderWeeklyEstimate();
+    document.querySelector(`[data-weekday="${day}"]`)?.focus();
   });
+  document.querySelector("#weekly-estimate").addEventListener("toggle", renderWeeklyEstimate);
   document.querySelector("#planner-editor").addEventListener("toggle", refreshMapLayout);
   document.querySelector("#use-location").addEventListener("click", useCurrentLocation);
   bindAddressField("start");
@@ -282,14 +238,13 @@ function bindEvents() {
 }
 
 function syncTimingControls() {
-  if (!els.time.value) return;
-  const minutes = minutesFromClock(els.time.value);
   const slider = document.querySelector("#time-slider");
-  slider.value = Math.min(1425, Math.round(minutes / 15) * 15);
+  const clock = els.time.value;
+  slider.value = clock ? Math.min(1425, Math.round(minutesFromClock(clock) / 15) * 15) : 540;
   slider.style?.setProperty("--slider-progress", `${Number(slider.value) / 1425 * 100}%`);
-  slider.setAttribute("aria-valuetext", displayTime(els.time.value));
-  document.querySelector("#time-display").textContent = displayTime(els.time.value);
-  const dateLabel = els.date.value === relativeSingaporeDate(0) ? "Today" : els.date.value === relativeSingaporeDate(1) ? "Tomorrow" :
+  slider.setAttribute("aria-valuetext", clock ? displayTime(clock) : "Choose a time");
+  document.querySelector("#time-display").textContent = clock ? displayTime(clock) : "Choose a time";
+  const dateLabel = !els.date.value ? "Choose a date" : els.date.value === relativeSingaporeDate(0) ? "Today" : els.date.value === relativeSingaporeDate(1) ? "Tomorrow" :
     singaporeDateTime(els.date.value).toLocaleDateString("en-SG", { day: "numeric", month: "short", timeZone: "Asia/Singapore" });
   document.querySelector("#selected-date-label").textContent = dateLabel;
   els.arrivalBuffer.disabled = (new FormData(els.form).get("timeMode") || "arrive") !== "arrive";
@@ -544,7 +499,9 @@ function bindAddressField(type) {
     if (["ArrowDown", "ArrowUp"].includes(event.key) && suggestions.length) {
       event.preventDefault();
       const delta = event.key === "ArrowDown" ? 1 : -1;
-      state.activeSuggestions[type] = (state.activeSuggestions[type] + delta + suggestions.length) % suggestions.length;
+      const current = state.activeSuggestions[type];
+      state.activeSuggestions[type] = current === -1 && delta < 0
+        ? suggestions.length - 1 : (current + delta + suggestions.length) % suggestions.length;
       updateActiveSuggestion(type);
     }
     if (event.key === "Enter" && suggestions.length && input.getAttribute("aria-expanded") === "true") {
@@ -711,17 +668,22 @@ async function handleRouteSubmit(event) {
       tripMode === "return" ? fetchDrivingRoutes(endPoint, startPoint, { signal, onCandidates: (routes) => { candidates.return = routes; } }) : Promise.resolve([]),
     ]);
 
+    let feasibleRoutes = outboundRoutes;
+    if (returnDeparture && timeMode === "depart") {
+      const fitsReturn = (route) => addSeconds(outboundDeparture, route.durationSeconds) < returnDeparture;
+      if (!outboundRoutes.every(fitsReturn)) {
+        // The display shortlist may have pruned a feasible alternative.
+        feasibleRoutes = rankRouteCandidates(candidates.outbound.filter(fitsReturn), startPoint, endPoint);
+      }
+    }
     const outbound = buildLegOptions({
       legKey: "outbound",
       legLabel: "Outbound",
-      routes: outboundRoutes,
+      routes: feasibleRoutes,
       departureDate: effectiveArrivalDate || outboundDeparture,
       timeMode,
       vehicleType,
     });
-    if (tripMode === "return" && outbound.some((option) => returnDeparture <= option.trip.arrivalDate)) {
-      throw new Error("Choose a return time after the outbound journey finishes.");
-    }
     const returnLeg =
       tripMode === "return"
         ? buildLegOptions({
@@ -747,7 +709,7 @@ async function handleRouteSubmit(event) {
         const option = buildLegOption({ legKey, legLabel: legKey === "outbound" ? "Outbound" : "Return", route,
           departureDate: legKey === "outbound" ? effectiveArrivalDate || outboundDeparture : returnDeparture,
           vehicleType, timeMode: legKey === "outbound" ? timeMode : "depart" });
-        if (legKey === "outbound" && returnDeparture && option.trip.arrivalDate >= returnDeparture) throw new Error("Choose a return time after the outbound journey finishes.");
+        if (legKey === "outbound" && returnDeparture && option.trip.arrivalDate >= returnDeparture) continue;
         option.index = options.length;
         option.id = `${legKey}-${option.index}`;
         options.push(option);
@@ -755,6 +717,7 @@ async function handleRouteSubmit(event) {
       }
       candidates[legKey].push(route);
     }
+    if (!outbound.length) throw new Error("Choose a return time after the outbound journey finishes.");
 
     const routeSelectionToRestore = state.routeSelectionToRestore;
     state.routeSelectionToRestore = null;
@@ -781,7 +744,7 @@ async function handleRouteSubmit(event) {
     renderPlan();
     if (event.submitter || state.focusNextEstimate) focusResultsAfterEstimate();
     state.focusNextEstimate = false;
-    replaceUrlWithShareState();
+
     // Normal results stay usable while the dedicated search runs.
     void searchPlanForZeroErp(state.currentPlan, { signal, requestId, candidates });
   } catch (error) {
@@ -854,7 +817,7 @@ async function searchPlanForZeroErp(plan, { signal, requestId, candidates }) {
     }
     if (active()) {
       renderPlan({ fitMap: false });
-      replaceUrlWithShareState();
+
     }
   }));
 }
@@ -905,23 +868,18 @@ function legOptionRecommendationScore(option) {
 
 function renderPlan({ fitMap = true } = {}) {
   const selectedLegs = getSelectedLegs();
-  const total = selectedLegs.reduce((sum, option) => sum + option.trip.total, 0);
   const gantryCount = selectedLegs.reduce((sum, option) => sum + option.trip.entries.length, 0);
 
   renderRouteOptions();
   renderRouteProvider(selectedLegs);
   renderEstimateCoverage(selectedLegs);
-  els.mapResultDock.hidden = true;
-  els.mapPanel.classList.remove("has-route-result");
   renderRouteMap(selectedLegs, { fitMap });
   renderTripBreakdown(selectedLegs);
-  renderTimingComparison(buildTimingComparison(selectedLegs), selectedLegs[0].trip.departureDate);
   renderGantryList(selectedLegs.flatMap((option) => option.trip.entries));
   renderRecommendation(selectedLegs);
   renderRouteDetails(selectedLegs);
   renderWeeklyEstimate();
   updateTripSummary();
-  window.lucide?.createIcons();
 
   setStatus(
     `${state.currentPlan.tripMode === "return" ? "Return" : "One-way"} route: ${gantryCount} ERP matched.`,
@@ -935,13 +893,24 @@ function renderRouteOptions() {
   els.routeOptionsSection.hidden = false;
   els.routeOptions.innerHTML = sections.join("") + selectedRouteTimingTemplate();
   const timing = document.querySelector(".timing-disclosure");
-  if (timing && openTiming) timing.open = true;
+  const showComparison = () => {
+    if (!timing.open || !timing.isConnected) return;
+    const legs = getSelectedLegs();
+    if (!legs.length) return;
+    renderTimingComparison(buildTimingComparison(legs), legs[0].trip.departureDate);
+    timing.removeEventListener("toggle", showComparison);
+  };
+  timing.addEventListener("toggle", showComparison);
+  if (openTiming) {
+    timing.open = true;
+    showComparison();
+  }
   els.routeOptions.querySelectorAll(".route-option").forEach((button) => {
     button.addEventListener("click", () => {
       state.selectedRoutes[button.dataset.leg] = Number(button.dataset.index);
       if (state.currentPlan.restoreZeroRoutes) state.currentPlan.restoreZeroRoutes[button.dataset.leg] = false;
       renderPlan();
-      replaceUrlWithShareState();
+
     });
   });
   els.routeOptions.querySelectorAll("[data-share-trip]").forEach((button) => button.addEventListener("click", copyShareUrl));
@@ -959,8 +928,10 @@ function routeOptionsForLeg(legKey, options) {
     const selected = option.index === state.selectedRoutes[legKey];
     const savings = roundMoney(choices.fastest.trip.total - option.trip.total);
     const extraMinutes = Math.round(option.route.durationSeconds / 60) - Math.round(choices.fastest.route.durationSeconds / 60);
-    const tradeoff = savings > 0 ? `Save ${formatMoney(savings)}${extraMinutes > 0 ? ` · +${extraMinutes} min` : ""}` :
-      option === choices.fastest ? "Shortest estimated drive among these options" : "Different route, same ERP estimate";
+    let tradeoff = "Different route, same ERP estimate";
+    if (option === choices.fastest) tradeoff = "Shortest estimated drive among these options";
+    if (savings > 0) tradeoff = `Save ${formatMoney(savings)}${extraMinutes > 0 ? ` · +${extraMinutes} min` : ""}`;
+    if (savings < 0) tradeoff = `${formatMoney(-savings)} more ERP than the fastest route`;
     const dayChange = toDateInputValue(option.trip.departureDate) !== toDateInputValue(option.trip.arrivalDate) ? " (+1 day)" : "";
     return `<button class="route-option route-choice${selected ? " selected" : ""}" style="--route-color:${routeColorForOption(option)}" type="button" data-leg="${legKey}" data-index="${option.index}" aria-pressed="${selected}">
       <span class="route-choice-top"><span class="route-option-name"><i class="route-color-dot" aria-hidden="true"></i>${routeOptionName(option)}</span><span class="route-choice-action">${selected ? "✓ Selected" : "Select route"}</span></span>
@@ -999,14 +970,14 @@ function zeroErpStatusTemplate(legKey) {
 
 function selectedRouteTimingTemplate() {
   return `<details class="timing-disclosure">
-    <summary><span>Can I save by changing time?</span><i data-lucide="chevron-down"></i></summary>
+    <summary><span>Can I save by changing time?</span><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#chevron-down"></use></svg></summary>
     <section class="route-option-timing" aria-label="Selected route timing comparison">
       <div class="route-timing-heading"><strong>Timing comparison</strong><small id="comparison-note"></small></div>
       <div class="timing-chart-card" id="timing-chart" aria-label="ERP cost within your timing flexibility">
         <div class="empty-state">No route calculated yet.</div>
       </div>
       <details class="timing-table-details">
-        <summary><span>Exact timings</span><i data-lucide="chevron-down"></i></summary>
+        <summary><span>Exact timings</span><svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#chevron-down"></use></svg></summary>
         <div class="table-shell"><table><thead><tr><th>Leave</th><th>Arrive</th><th>ERP</th><th>Route ERP</th></tr></thead>
           <tbody id="timing-body"><tr><td colspan="4" class="empty-row">No route calculated yet.</td></tr></tbody>
         </table></div>
@@ -1050,16 +1021,6 @@ function routeColorForOption(option) {
   if (option.zeroErp) return option.legKey === "return" ? "#137a62" : "#16804a";
   const palette = ROUTE_COLORS[option.legKey] || ROUTE_COLORS.outbound;
   return palette[option.index % palette.length];
-}
-
-function routeOptionTooltip(option) {
-  const charged = option.trip.entries.filter((entry) => entry.amount > 0).length;
-  const routeName = option.route.routeName ? ` Via ${option.route.routeName}.` : "";
-  return `${option.legLabel}: ${option.route.providerLabel}.${routeName} Ranked by drive time, distance, detour and ERP charge. ${formatDistance(option.route.totalMeters)}, ${formatDuration(
-    option.route.durationSeconds,
-  )}, ${option.trip.entries.length} matched ERP location${
-    option.trip.entries.length === 1 ? "" : "s"
-  }, ${charged} charged at this timing.`;
 }
 
 function renderTripBreakdown(selectedLegs) {
@@ -1488,7 +1449,7 @@ function renderRecommendationOption(label, suggestion) {
     <span>${escapeHtml(inconvenience)}</span>
     <strong>Save ${escapeHtml(formatMoney(suggestion.saving))} · ${escapeHtml(formatMoney(suggestion.total))} ERP</strong>
     <small>Leave ${formatClock(suggestion.departureDate)} · Arrive ${formatClock(suggestion.arrivalDate)}</small>
-    <button type="button" class="use-time-button" data-use-time="${formatClock(selectedDate)}" data-use-date="${toDateInputValue(selectedDate)}" aria-label="Use this time: ${escapeHtml(inconvenience)}, save ${escapeHtml(formatMoney(suggestion.saving))}">Use this time<i data-lucide="arrow-right" aria-hidden="true"></i></button>
+    <button type="button" class="use-time-button" data-use-time="${formatClock(selectedDate)}" data-use-date="${toDateInputValue(selectedDate)}" aria-label="Use this time: ${escapeHtml(inconvenience)}, save ${escapeHtml(formatMoney(suggestion.saving))}">Use this time<svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#arrow-right"></use></svg></button>
   </article>`;
 }
 
@@ -1528,46 +1489,14 @@ function clearRecommendationOptions() {
 function renderErrorState(message) {
   resetTripSummary();
   closeErpDetail();
-  const timingEls = getTimingElements();
-  if (timingEls.chart) {
-    timingEls.chart.innerHTML = `<div class="empty-state">${escapeHtml(message)}</div>`;
-  }
-  if (timingEls.body) {
-    timingEls.body.innerHTML = `<tr><td colspan="4" class="empty-row">${escapeHtml(message)}</td></tr>`;
-  }
+  renderInitialResults(message);
+}
+
+function renderInitialResults(message = "No route calculated yet.") {
   els.gantryList.innerHTML = `<div class="empty-state">${escapeHtml(message)}</div>`;
   els.routeOptionsSection.hidden = true;
   els.routeOptions.innerHTML = "";
   els.routeProvider.textContent = "";
-  els.mapResultDock.hidden = true;
-  els.mapPanel.classList.remove("has-route-result");
-  els.tripBreakdown.hidden = true;
-  els.tripBreakdown.innerHTML = "";
-  els.recommendation.hidden = true;
-  els.recommendationTitle.textContent = "";
-  els.recommendationCopy.textContent = "";
-  clearRecommendationOptions();
-  document.querySelector("#weekly-estimate").hidden = true;
-  document.querySelector("#route-details").hidden = true;
-}
-
-function renderInitialResults() {
-  const timingEls = getTimingElements();
-  if (timingEls.note) {
-    timingEls.note.textContent = "Run an estimate to compare costs.";
-  }
-  if (timingEls.chart) {
-    timingEls.chart.innerHTML = `<div class="empty-state">No route calculated yet.</div>`;
-  }
-  if (timingEls.body) {
-    timingEls.body.innerHTML = `<tr><td colspan="4" class="empty-row">No route calculated yet.</td></tr>`;
-  }
-  els.gantryList.innerHTML = `<div class="empty-state">No route calculated yet.</div>`;
-  els.routeOptionsSection.hidden = true;
-  els.routeOptions.innerHTML = "";
-  els.routeProvider.textContent = "";
-  els.mapResultDock.hidden = true;
-  els.mapPanel.classList.remove("has-route-result");
   els.tripBreakdown.hidden = true;
   els.tripBreakdown.innerHTML = "";
   els.recommendation.hidden = true;
@@ -1599,7 +1528,7 @@ function clearCurrentEstimate(message) {
   resetTripSummary();
   setLoading(false);
   setStatus(message);
-  window.history.replaceState(null, "", `${window.location.origin}${window.location.pathname}`);
+  if (window.location.hash?.startsWith("#trip?")) window.history.replaceState(null, "", tripPageUrl().href);
 }
 
 function initMap() {
@@ -1613,23 +1542,16 @@ function initMap() {
     worldCopyJump: false,
   }).setView(SINGAPORE_CENTER, 12);
 
-  setMapSource(els.mapSource.value || "osm");
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  }).addTo(state.map);
   L.control.scale({ imperial: false, position: "bottomleft" }).addTo(state.map);
 
   state.allGantriesLayer = L.layerGroup().addTo(state.map);
   state.matchedGantriesLayer = L.layerGroup().addTo(state.map);
   state.routeLayerGroup = L.layerGroup().addTo(state.map);
   state.pointLayer = L.layerGroup().addTo(state.map);
-}
-
-function setMapSource(sourceKey) {
-  const source = MAP_SOURCES[sourceKey] || MAP_SOURCES.osm;
-  if (state.baseLayer) {
-    state.baseLayer.remove();
-  }
-  state.baseLayer = L.tileLayer(source.url, source.options).addTo(state.map);
-  state.baseLayer.bringToBack();
-  els.mapSource.value = sourceKey in MAP_SOURCES ? sourceKey : "osm";
 }
 
 function renderAllGantries() {
@@ -1754,32 +1676,23 @@ function buildErpRateRows(groupId, dateString, vehicleType) {
     return [{ range: "All day", amount: 0 }];
   }
 
+  const { baseRates, adjustments, eves, eveCutoffMinutes } = indexErpData(state.erpData);
   const relevantSegments = [
-    ...state.erpData.baseRates.filter((rate) => rate.groupId === groupId),
-    ...state.erpData.adjustments.filter((adjustment) => {
-      return (
-        adjustment.groupId === groupId &&
-        dateString >= adjustment.fromDate &&
-        (!adjustment.toDate || dateString <= adjustment.toDate)
-      );
-    }),
+    ...(baseRates.get(groupId) || []),
+    ...(adjustments.get(groupId) || []).filter((rate) =>
+      (!rate.fromDate || dateString >= rate.fromDate) && (!rate.toDate || dateString <= rate.toDate)),
   ];
 
   if (!relevantSegments.length) {
     return [{ range: "All day", amount: 0 }];
   }
 
-  const boundaries = new Set([ERP_RATE_TABLE_START_MINUTES, ERP_RATE_TABLE_END_MINUTES]);
-  const { eves, eveCutoffMinutes } = indexErpData(state.erpData);
+  const boundaries = new Set([0, 24 * 60]);
   if (eves.has(dateString)) boundaries.add(eveCutoffMinutes);
-  relevantSegments.forEach((segment) => {
-    const start = clamp(minutesFromClock(segment.start), ERP_RATE_TABLE_START_MINUTES, ERP_RATE_TABLE_END_MINUTES);
-    const end = clamp(minutesFromClock(segment.end), ERP_RATE_TABLE_START_MINUTES, ERP_RATE_TABLE_END_MINUTES);
-    if (start < end) {
-      boundaries.add(start);
-      boundaries.add(end);
-    }
-  });
+  for (const segment of relevantSegments) {
+    boundaries.add(segment.startMinute);
+    boundaries.add(segment.endMinute);
+  }
 
   const sortedBoundaries = [...boundaries].sort((a, b) => a - b);
   const rows = [];
@@ -1818,7 +1731,6 @@ function selectedRateMinutes() {
 function rowForMinutes(rows, minutes) {
   return (
     rows.find((row) => Number.isFinite(row.start) && minutes >= row.start && minutes < row.end) ||
-    rows.find((row) => row.amount > 0) ||
     rows[0] || { amount: 0, range: "All day" }
   );
 }
@@ -1883,7 +1795,6 @@ function openErpDetail(detail) {
   els.erpDetailContent.innerHTML = erpDetailTemplate(detail);
   els.erpDetailPanel.hidden = false;
   els.erpDetailPanel.classList.add("open");
-  window.lucide?.createIcons();
 }
 
 function closeErpDetail() {
@@ -2047,325 +1958,11 @@ async function fetchValhallaRoutes(startPoint, endPoint, { signal } = {}) {
   return avoidanceProvider.route(startPoint, endPoint, { signal, avoidTolls: false });
 }
 
-function parseOneMapRoutes(payload, providerMeta) {
-  const routes = oneMapRoutePayloads(payload)
-    .flatMap((routePayload, index) =>
-      parseOneMapRouteCandidate(routePayload, {
-        ...providerMeta,
-        providerRank: providerMeta.providerRank + index * 0.05,
-      }),
-    );
-
-  if (!routes.length) {
-    throw new Error("No usable OneMap driving route found.");
-  }
-
-  return routes;
-}
-
-function oneMapRoutePayloads(payload) {
-  const candidates = [
-    payload,
-    ...(Array.isArray(payload?.alternativeroute) ? payload.alternativeroute : []),
-    payload?.phyroute,
-  ].filter(Boolean);
-  const seen = new Set();
-  return candidates.filter((routePayload) => {
-    const signature = [
-      routePayload.route_geometry || routePayload.routeGeometry || routePayload.geometry || "",
-      routePayload.route_summary?.total_distance || routePayload.routeSummary?.totalDistance || "",
-      routePayload.route_summary?.total_time || routePayload.routeSummary?.totalTime || "",
-    ].join("|");
-    if (seen.has(signature)) {
-      return false;
-    }
-    seen.add(signature);
-    return true;
-  });
-}
-
-function parseOneMapRouteCandidate(routePayload, providerMeta) {
-  routePayload ||= {};
-  const points = parseOneMapRouteGeometry(
-    routePayload.route_geometry ||
-      routePayload.routeGeometry ||
-      routePayload.geometry ||
-      routePayload.route?.route_geometry,
-  );
-  const summary =
-    routePayload.route_summary || routePayload.routeSummary || routePayload.summary || routePayload.route?.route_summary || {};
-  const totalMeters = Number(
-    summary.total_distance ??
-      summary.totalDistance ??
-      routePayload.total_distance ??
-      routePayload.totalDistance ??
-      routePayload.distance,
-  );
-  const durationSeconds = Number(
-    summary.total_time ??
-      summary.totalTime ??
-      routePayload.total_time ??
-      routePayload.totalTime ??
-      routePayload.duration ??
-      routePayload.time,
-  );
-
-  if (points.length < 2 || !Number.isFinite(totalMeters) || !Number.isFinite(durationSeconds)) {
-    return [];
-  }
-
-  return [
-    buildRouteCandidate({
-      points,
-      totalMeters,
-      durationSeconds,
-      routeName: oneMapRouteName(routePayload),
-      ...providerMeta,
-    }),
-  ];
-}
-
-function oneMapRouteName(routePayload) {
-  if (Array.isArray(routePayload.route_name)) {
-    return routePayload.route_name.filter(Boolean).join(" / ");
-  }
-  return routePayload.viaRoute || routePayload.subtitle || "";
-}
-
-function parseOsrmRoutes(payload, providerMeta) {
-  if (payload.code !== "Ok" || !payload.routes?.length) {
-    throw new Error("No driving route found between those points.");
-  }
-
-  return payload.routes.map((route) => {
-    const points = route.geometry.coordinates.map(([lng, lat]) => ({ lat, lng }));
-    return buildRouteCandidate({
-      points,
-      totalMeters: route.distance,
-      durationSeconds: route.duration,
-      ...providerMeta,
-    });
-  });
-}
-
-function parseValhallaRoutes(payload, providerMeta) {
-  const trips = [payload.trip, ...(payload.alternates || []).map((item) => item.trip || item)].filter(Boolean);
-  if (!trips.length) {
-    throw new Error("No Valhalla driving route found.");
-  }
-
-  return trips.flatMap((trip) => {
-    const points = (trip.legs || []).flatMap((leg, legIndex) => {
-      const decoded = decodeValhallaShape(leg.shape || "");
-      return legIndex === 0 ? decoded : decoded.slice(1);
-    });
-    const totalMeters = Number(trip.summary?.length) * 1000;
-    const durationSeconds = Number(trip.summary?.time);
-    if (points.length < 2 || !Number.isFinite(totalMeters) || !Number.isFinite(durationSeconds)) {
-      return [];
-    }
-    return [
-      buildRouteCandidate({
-        points,
-        totalMeters,
-        durationSeconds,
-        ...providerMeta,
-      }),
-    ];
-  });
-}
-
-function buildRouteCandidate(route) {
-  const cumulativeMeters = buildCumulativeDistances(route.points);
-  return {
-    ...route,
-    cumulativeMeters,
-    shapeSignature: routeShapeSignature(route.points),
-  };
-}
-
-function rankRouteCandidates(routes, startPoint, endPoint) {
-  const uniqueRoutes = dedupeRoutes(routes).filter((route) => route.points.length > 1);
-  const fastestSeconds = Math.min(...uniqueRoutes.map((route) => route.durationSeconds));
-  const shortestMeters = Math.min(...uniqueRoutes.map((route) => route.totalMeters));
-  const directMeters = Math.max(haversineMeters(startPoint, endPoint), 1);
-
-  return uniqueRoutes
-    .map((route) => ({
-      ...route,
-      efficiencyScore: routeEfficiencyScore(route, fastestSeconds, shortestMeters, directMeters),
-    }))
-    .sort((a, b) => {
-      if (Math.abs(a.efficiencyScore - b.efficiencyScore) > 1) {
-        return a.efficiencyScore - b.efficiencyScore;
-      }
-      return a.providerRank - b.providerRank || a.durationSeconds - b.durationSeconds || a.totalMeters - b.totalMeters;
-    });
-}
-
-function routeEfficiencyScore(route, fastestSeconds, shortestMeters, directMeters) {
-  const distancePenalty = Math.max(0, route.totalMeters - shortestMeters) * 0.012;
-  const slowPenalty = Math.max(0, route.durationSeconds - fastestSeconds) * 0.35;
-  const detourFactor = route.totalMeters / directMeters;
-  const detourPenalty = Math.max(0, detourFactor - 1.65) * 260;
-  const providerPenalty = route.providerRank * 18;
-  return route.durationSeconds + distancePenalty + slowPenalty + detourPenalty + providerPenalty;
-}
-
-function dedupeRoutes(routes) {
-  const uniqueRoutes = [];
-  for (const route of routes) {
-    const duplicate = uniqueRoutes.find((existing) => routesAreSimilar(existing, route));
-    if (!duplicate) {
-      uniqueRoutes.push(route);
-      continue;
-    }
-    const duplicateScore =
-      duplicate.durationSeconds + duplicate.totalMeters * 0.01 + duplicate.providerRank * 20;
-    const routeScore = route.durationSeconds + route.totalMeters * 0.01 + route.providerRank * 20;
-    if (routeScore < duplicateScore) {
-      uniqueRoutes.splice(uniqueRoutes.indexOf(duplicate), 1, route);
-    }
-  }
-  return uniqueRoutes;
-}
-
-function routesAreSimilar(a, b) {
-  if (a.shapeSignature === b.shapeSignature) {
-    return true;
-  }
-  const distanceClose = Math.abs(a.totalMeters - b.totalMeters) <= 220;
-  const durationClose = Math.abs(a.durationSeconds - b.durationSeconds) <= 75;
-  return distanceClose && durationClose && averageSampleDistance(a.points, b.points) <= 180;
-}
-
-function averageSampleDistance(aPoints, bPoints) {
-  const samples = [0.2, 0.4, 0.6, 0.8];
-  const total = samples.reduce((sum, ratio) => {
-    const aPoint = aPoints[Math.min(aPoints.length - 1, Math.round((aPoints.length - 1) * ratio))];
-    const bPoint = bPoints[Math.min(bPoints.length - 1, Math.round((bPoints.length - 1) * ratio))];
-    return sum + haversineMeters(aPoint, bPoint);
-  }, 0);
-  return total / samples.length;
-}
-
-function routeShapeSignature(points) {
-  const samples = [0, 0.25, 0.5, 0.75, 1];
-  return samples
-    .map((ratio) => {
-      const point = points[Math.min(points.length - 1, Math.round((points.length - 1) * ratio))];
-      return `${point.lat.toFixed(3)},${point.lng.toFixed(3)}`;
-    })
-    .join("|");
-}
-
-function decodeValhallaShape(shape) {
-  return decodeEncodedPolyline(shape, 1e6);
-}
-
-function parseOneMapRouteGeometry(geometry) {
-  if (!geometry) {
-    return [];
-  }
-  if (typeof geometry === "string") {
-    const trimmed = geometry.trim();
-    if (!trimmed) {
-      return [];
-    }
-    if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
-      try {
-        return parseOneMapRouteGeometry(JSON.parse(trimmed));
-      } catch {
-        return [];
-      }
-    }
-    return decodeEncodedPolyline(trimmed, 1e5);
-  }
-  if (Array.isArray(geometry)) {
-    return geometry.flatMap((point) => normalizeRouteCoordinate(point));
-  }
-  if (geometry.type === "LineString" && Array.isArray(geometry.coordinates)) {
-    return geometry.coordinates.flatMap((point) => normalizeRouteCoordinate(point));
-  }
-  if (Array.isArray(geometry.coordinates)) {
-    return geometry.coordinates.flatMap((point) => normalizeRouteCoordinate(point));
-  }
-  return [];
-}
-
-function normalizeRouteCoordinate(point) {
-  if (Array.isArray(point) && Array.isArray(point[0])) {
-    return point.flatMap((child) => normalizeRouteCoordinate(child));
-  }
-  if (Array.isArray(point) && point.length >= 2) {
-    const first = Number(point[0]);
-    const second = Number(point[1]);
-    if (!Number.isFinite(first) || !Number.isFinite(second)) {
-      return [];
-    }
-    if (isSingaporeLatLng(first, second)) {
-      return [{ lat: first, lng: second }];
-    }
-    if (isSingaporeLatLng(second, first)) {
-      return [{ lat: second, lng: first }];
-    }
-    return [{ lat: first, lng: second }];
-  }
-  if (point && typeof point === "object") {
-    const lat = Number(point.lat ?? point.latitude);
-    const lng = Number(point.lng ?? point.lon ?? point.longitude);
-    return Number.isFinite(lat) && Number.isFinite(lng) ? [{ lat, lng }] : [];
-  }
-  return [];
-}
-
-function isSingaporeLatLng(lat, lng) {
-  return lat >= 1.13 && lat <= 1.49 && lng >= 103.58 && lng <= 104.12;
-}
-
-function decodeEncodedPolyline(shape, precision) {
-  const points = [];
-  let index = 0;
-  let lat = 0;
-  let lng = 0;
-
-  while (index < shape.length) {
-    const latResult = decodePolylineValue(shape, index);
-    index = latResult.index;
-    const lngResult = decodePolylineValue(shape, index);
-    index = lngResult.index;
-    lat += latResult.value;
-    lng += lngResult.value;
-    points.push({ lat: lat / precision, lng: lng / precision });
-  }
-
-  return points;
-}
-
-function decodePolylineValue(value, startIndex) {
-  let result = 0;
-  let shift = 0;
-  let index = startIndex;
-  let byte = null;
-
-  do {
-    byte = value.charCodeAt(index) - 63;
-    index += 1;
-    result |= (byte & 0x1f) << shift;
-    shift += 5;
-  } while (byte >= 0x20 && index < value.length);
-
-  return {
-    value: result & 1 ? ~(result >> 1) : result >> 1,
-    index,
-  };
-}
-
 const gantryMatchesCache = new WeakMap();
 
 function matchGantriesToRoute(route) {
-  const cached = gantryMatchesCache.get(route);
-  if (cached?.data === state.erpData) return cached.matches;
+  const cached = gantryMatchesCache.get(route.points);
+  if (cached?.data === state.erpData && cached.cumulativeMeters === route.cumulativeMeters) return cached.matches;
   const bounds = route.points.reduce((b, p) => ({
     minLat: Math.min(b.minLat, p.lat), maxLat: Math.max(b.maxLat, p.lat),
     minLng: Math.min(b.minLng, p.lng), maxLng: Math.max(b.maxLng, p.lng),
@@ -2380,8 +1977,7 @@ function matchGantriesToRoute(route) {
         points.every(([, lng]) => lng < bounds.minLng - 0.0012) ||
         points.every(([, lng]) => lng > bounds.maxLng + 0.0012)) continue;
     const closest = closestProgressToGantry(gantry, route);
-    if (gantryMatchIsCloseEnough(closest, gantry) &&
-        routeDirectionMatchesGantry(closest.routeBearingDegrees, gantry.directionDegrees)) {
+    if (closest) {
       matches.push({
         gantry,
         distanceMeters: closest.distanceMeters,
@@ -2393,18 +1989,8 @@ function matchGantriesToRoute(route) {
     }
   }
   const result = dedupeCompetingGantryMatches(matches).sort((a, b) => a.progressMeters - b.progressMeters);
-  gantryMatchesCache.set(route, { data: state.erpData, matches: result });
+  gantryMatchesCache.set(route.points, { data: state.erpData, cumulativeMeters: route.cumulativeMeters, matches: result });
   return result;
-}
-
-function gantryMatchIsCloseEnough(closest, gantry) {
-  if (closest.matchType === "line") {
-    return gantryLineMatchIsUsable(closest);
-  }
-  const markerThreshold = gantry.isPriced && Number.isFinite(gantry.directionDegrees)
-    ? GANTRY_POINT_MATCH_THRESHOLD_METERS
-    : UNPRICED_MARKER_MATCH_THRESHOLD_METERS;
-  return closest.distanceMeters <= markerThreshold;
 }
 
 function gantryLineMatchIsUsable(closest) {
@@ -2424,12 +2010,12 @@ function closestProgressToGantry(gantry, route) {
       gantry.line.map(([lat, lng]) => ({ lat, lng })),
       route.points,
       route.cumulativeMeters,
+      gantry.directionDegrees,
     );
   }
-  return {
-    ...closestProgressOnRoute({ lat: gantry.center[0], lng: gantry.center[1] }, route.points, route.cumulativeMeters),
-    matchType: "marker",
-  };
+  const markerThreshold = gantry.isPriced && Number.isFinite(gantry.directionDegrees)
+    ? GANTRY_POINT_MATCH_THRESHOLD_METERS : UNPRICED_MARKER_MATCH_THRESHOLD_METERS;
+  return closestProgressOnRoute(gantry, route, markerThreshold);
 }
 
 function dedupeCompetingGantryMatches(matches) {
@@ -2480,31 +2066,35 @@ function lineMidpoint(line) {
   return line[middleIndex];
 }
 
-function closestProgressToGantryLine(linePoints, routePoints, cumulativeMeters) {
-  let best = {
-    distanceMeters: Number.POSITIVE_INFINITY,
-    progressMeters: 0,
-    routeBearingDegrees: null,
-    matchType: "line",
-  };
+function closestProgressToGantryLine(linePoints, routePoints, cumulativeMeters, directionDegrees) {
+  let best = null;
   const originLat = linePoints[0].lat;
+  const projected = linePoints.map((point) => toMeters(point, originLat));
+  const margin = GANTRY_LINE_NEAR_MISS_THRESHOLD_METERS;
+  const minX = Math.min(...projected.map((p) => p.x)) - margin;
+  const maxX = Math.max(...projected.map((p) => p.x)) + margin;
+  const minY = Math.min(...projected.map((p) => p.y)) - margin;
+  const maxY = Math.max(...projected.map((p) => p.y)) + margin;
 
   for (let routeIndex = 0; routeIndex < routePoints.length - 1; routeIndex += 1) {
     const routeStart = routePoints[routeIndex];
     const routeEnd = routePoints[routeIndex + 1];
+    const segmentMeters = cumulativeMeters[routeIndex + 1] - cumulativeMeters[routeIndex];
+    if (segmentMeters === 0) continue;
     const routeStartMeters = toMeters(routeStart, originLat);
     const routeEndMeters = toMeters(routeEnd, originLat);
+    if (Math.max(routeStartMeters.x, routeEndMeters.x) < minX || Math.min(routeStartMeters.x, routeEndMeters.x) > maxX ||
+        Math.max(routeStartMeters.y, routeEndMeters.y) < minY || Math.min(routeStartMeters.y, routeEndMeters.y) > maxY) continue;
 
     for (let lineIndex = 0; lineIndex < linePoints.length - 1; lineIndex += 1) {
-      const gantryStartMeters = toMeters(linePoints[lineIndex], originLat);
-      const gantryEndMeters = toMeters(linePoints[lineIndex + 1], originLat);
-      const closest = closestSegmentDistance(routeStartMeters, routeEndMeters, gantryStartMeters, gantryEndMeters);
-      if (closest.distanceMeters < best.distanceMeters) {
-        const segmentMeters = haversineMeters(routeStart, routeEnd);
+      const closest = closestSegmentDistance(routeStartMeters, routeEndMeters, projected[lineIndex], projected[lineIndex + 1]);
+      if ((!best || closest.distanceMeters < best.distanceMeters) && gantryLineMatchIsUsable(closest)) {
+        const routeBearingDegrees = bearingDegrees(routeStart, routeEnd);
+        if (!routeDirectionMatchesGantry(routeBearingDegrees, directionDegrees)) continue;
         best = {
           distanceMeters: closest.distanceMeters,
           progressMeters: cumulativeMeters[routeIndex] + segmentMeters * closest.routeT,
-          routeBearingDegrees: bearingDegrees(routeStart, routeEnd),
+          routeBearingDegrees,
           matchType: "line",
           lineT: closest.lineT,
           intersects: closest.intersects,
@@ -2713,7 +2303,6 @@ function resetEstimator() {
   document.querySelector("#trip-options").open = false;
 
   els.showAllGantries.checked = false;
-  setMapSource("osm");
   renderAllGantries();
   clearRouteLayers();
   fitCurrentRoute();
@@ -2722,7 +2311,7 @@ function resetEstimator() {
   setLoading(false);
   setStatus("Arrive by 9:00 am tomorrow. Choose your start and destination.");
 
-  window.history.replaceState(null, "", `${window.location.origin}${window.location.pathname}`);
+  if (window.location.hash?.startsWith("#trip?")) window.history.replaceState(null, "", tripPageUrl().href);
   els.start.focus();
 }
 
@@ -2746,10 +2335,9 @@ function fitCurrentRoute() {
 
 function routeFitOptions() {
   const isCompact = window.matchMedia("(max-width: 760px)").matches;
-  const dockHeight = els.mapResultDock.hidden ? 0 : els.mapResultDock.getBoundingClientRect().height;
   return {
     paddingTopLeft: [isCompact ? 48 : 72, isCompact ? 112 : 90],
-    paddingBottomRight: [isCompact ? 28 : 72, Math.ceil(dockHeight) + (isCompact ? 34 : 42)],
+    paddingBottomRight: [isCompact ? 28 : 72, isCompact ? 34 : 42],
   };
 }
 
@@ -2865,24 +2453,26 @@ function weeklyLegSettings(options) {
 }
 
 function renderWeeklyEstimate() {
+  const panel = document.querySelector("#weekly-estimate");
+  if (!state.currentPlan) return;
+  panel.hidden = false;
+  if (!panel.open) return;
   try { renderWeeklyEstimateContent(); }
   catch {
-    document.querySelector("#weekly-estimate").hidden = false;
     document.querySelector("#weekly-estimate-content").textContent = "A weekly projection is unavailable for this return schedule. Your individual route estimate is shown above.";
   }
 }
 
 function renderWeeklyEstimateContent() {
-  if (!state.currentPlan) return;
   const container = document.querySelector("#weekly-estimate-content");
-  const panel = document.querySelector("#weekly-estimate");
-  panel.hidden = false;
   const settings = { startDate: toDateInputValue(state.currentPlan.requestedDate), weekdays: state.weeklyDays,
     vehicleType: state.currentPlan.vehicleType, evaluate: calculateTrip };
-  const estimate = calculateWeeklyEstimate({ ...settings, legs: weeklyLegSettings(getSelectedLegs()) });
+  const selectedLegs = getSelectedLegs();
+  const estimate = calculateWeeklyEstimate({ ...settings, legs: weeklyLegSettings(selectedLegs) });
   const fastestLegs = ["outbound", ...(state.currentPlan.tripMode === "return" ? ["return"] : [])].map((leg) =>
-    [...state.currentPlan[leg]].sort((a, b) => a.route.durationSeconds - b.route.durationSeconds)[0]);
-  const baseline = calculateWeeklyEstimate({ ...settings, legs: weeklyLegSettings(fastestLegs) });
+    state.currentPlan[leg].reduce((fastest, option) => option.route.durationSeconds < fastest.route.durationSeconds ? option : fastest));
+  const baseline = fastestLegs.every((leg, index) => leg === selectedLegs[index]) ? estimate :
+    calculateWeeklyEstimate({ ...settings, legs: weeklyLegSettings(fastestLegs) });
   const savings = roundMoney(baseline.total - estimate.total);
   const projectedDates = estimate.days.flatMap((day) => day.legs.flatMap(({ trip }) => [toDateInputValue(trip.departureDate), toDateInputValue(trip.arrivalDate)]));
   const { meta, calendar } = state.erpData;
@@ -2908,6 +2498,7 @@ function setReturnOffset(hours) {
 }
 
 function syncReturnDateIfBeforeDeparture() {
+  if (!els.date.value || !els.time.value) return;
   if (!els.returnDate.value || !els.returnTime.value) {
     setReturnOffset(8);
     return;
@@ -2920,42 +2511,33 @@ function syncReturnDateIfBeforeDeparture() {
 }
 
 function stepSelectedTime(delta) {
-  const shifted = addMinutes(getSelectedDateTime(), delta);
-  els.time.value = steppedTime(els.time.value || "09:00", delta);
+  const clock = els.time.value || "09:00";
+  const shifted = addMinutes(singaporeDateTime(els.date.value || relativeSingaporeDate(1), clock), delta);
+  els.time.value = steppedTime(clock, delta);
   els.date.value = toDateInputValue(shifted);
   handleTimingChange();
 }
 
-function stepTimeInput(input, minutes) {
-  input.value = clockFromMinutes((minutesFromClock(input.value || "09:00") + minutes + 1440) % 1440);
-}
-
-function stepDateInput(input, days) {
-  if (!input) {
-    return;
-  }
-  const current = input.value ? singaporeDateTime(input.value) : new Date();
-  input.value = toDateInputValue(addDays(current, days));
-}
-
-function replaceUrlWithShareState() {
-  window.history.replaceState(null, "", buildShareUrl());
-}
-
 async function copyShareUrl() {
   const url = buildShareUrl();
-  window.history.replaceState(null, "", url);
   try {
     await navigator.clipboard.writeText(url);
     setStatus("Share URL copied to clipboard.");
   } catch {
-    setStatus("Share URL is ready in the address bar.");
+    window.history.replaceState(null, "", url);
+    setStatus("Copy the share link from the address bar.");
   }
 }
 
+function tripPageUrl() {
+  const url = new URL(window.location.origin);
+  url.pathname = window.location.pathname;
+  return url;
+}
+
 function buildShareUrl() {
-  const url = new URL(window.location.href);
-  const params = url.searchParams;
+  const url = tripPageUrl();
+  const params = new URLSearchParams();
   params.set("s", els.start.value.trim());
   params.set("d", els.destination.value.trim());
   params.set("date", els.date.value);
@@ -2963,16 +2545,12 @@ function buildShareUrl() {
   params.set("mode", new FormData(els.form).get("timeMode") || "depart");
   params.set("trip", getTripMode());
   params.set("vehicle", getVehicleType());
-  params.delete("layer");
   params.set("buffer", String(numericPreference(els.arrivalBuffer, [0, 5, 10], 0)));
   params.set("flex", String(numericPreference(els.earlyFlexibility, [0, 15, 30, 60], 30)));
   params.set("allErp", els.showAllGantries.checked ? "1" : "0");
   if (getTripMode() === "return") {
     params.set("returnDate", els.returnDate.value);
     params.set("returnTime", els.returnTime.value);
-  } else {
-    params.delete("returnDate");
-    params.delete("returnTime");
   }
   for (const type of ["start", "destination"]) {
     const prefix = type === "start" ? "s" : "d";
@@ -2981,10 +2559,6 @@ function buildShareUrl() {
       params.set(`${prefix}lat`, String(point.lat));
       params.set(`${prefix}lng`, String(point.lng));
       params.set(`${prefix}label`, point.label);
-    } else {
-      params.delete(`${prefix}lat`);
-      params.delete(`${prefix}lng`);
-      params.delete(`${prefix}label`);
     }
   }
   if (state.currentPlan) {
@@ -2994,36 +2568,36 @@ function buildShareUrl() {
     for (const [legKey, param] of [["outbound", "outZero"], ["return", "retZero"]]) {
       const selected = state.currentPlan[legKey][state.selectedRoutes[legKey]];
       if (selected?.zeroErp || state.currentPlan.restoreZeroRoutes?.[legKey]) params.set(param, "1");
-      else params.delete(param);
     }
   }
+  url.hash = `trip?${params}`;
   return url.toString();
 }
 
 function hydrateFromUrl() {
-  const params = new URLSearchParams(window.location.search);
-  if (!params.size) {
-    return;
-  }
+  const { hash = "", search } = window.location;
+  const fragmentTrip = hash.startsWith("#trip?");
+  const params = new URLSearchParams(fragmentTrip ? hash.slice(6) : search);
+  if (!fragmentTrip && !["s", "d", "date", "time", "returnDate", "returnTime", "trip", "mode", "vehicle", "buffer", "flex", "outRoute", "retRoute", "allErp", "slat", "dlat"].some((key) => params.has(key))) return;
+  // Older shared links contain a query. Remove trip details before any API calls.
+  window.history.replaceState(null, "", tripPageUrl().href);
   if (params.get("s")) {
     els.start.value = params.get("s");
   }
   if (params.get("d")) {
     els.destination.value = params.get("d");
   }
-  if (params.get("date")) {
-    els.date.value = params.get("date");
+  for (const key of ["date", "returnDate"]) {
+    const value = params.get(key);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) continue;
+    const date = singaporeDateTime(value);
+    if (Number.isFinite(date.getTime()) && singaporeDateValue(date) === value) els[key].value = value;
   }
-  if (params.get("time")) {
-    els.time.value = params.get("time");
+  for (const key of ["time", "returnTime"]) {
+    const value = params.get(key);
+    if (/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) els[key].value = value;
   }
-  if (params.get("returnDate")) {
-    els.returnDate.value = params.get("returnDate");
-  }
-  if (params.get("returnTime")) {
-    els.returnTime.value = params.get("returnTime");
-  }
-  if (params.get("vehicle") in VEHICLE_TYPES) {
+  if (Object.hasOwn(VEHICLE_TYPES, params.get("vehicle"))) {
     els.vehicleType.value = params.get("vehicle");
   }
   els.arrivalBuffer.value = ["0", "5", "10"].includes(params.get("buffer")) ? params.get("buffer") : "0";
@@ -3138,33 +2712,26 @@ function setDefaultSingaporeDateTime() {
   setRadioValue("timeMode", defaults.mode);
 }
 
-function buildCumulativeDistances(points) {
-  const cumulative = [0];
-  for (let index = 1; index < points.length; index += 1) {
-    cumulative[index] = cumulative[index - 1] + haversineMeters(points[index - 1], points[index]);
-  }
-  return cumulative;
-}
-
-function closestProgressOnRoute(point, routePoints, cumulativeMeters) {
-  let best = {
-    distanceMeters: Number.POSITIVE_INFINITY,
-    progressMeters: 0,
-    routeBearingDegrees: null,
-  };
+function closestProgressOnRoute(gantry, { points: routePoints, cumulativeMeters }, markerThreshold) {
+  let best = null;
+  const point = { lat: gantry.center[0], lng: gantry.center[1] };
   const originLat = point.lat;
   const pointXY = toMeters(point, originLat);
 
   for (let index = 0; index < routePoints.length - 1; index += 1) {
+    const segmentMeters = cumulativeMeters[index + 1] - cumulativeMeters[index];
+    if (segmentMeters === 0) continue;
     const start = toMeters(routePoints[index], originLat);
     const end = toMeters(routePoints[index + 1], originLat);
     const closest = pointToSegmentDistance(pointXY, start, end);
-    if (closest.distanceMeters < best.distanceMeters) {
-      const segmentMeters = haversineMeters(routePoints[index], routePoints[index + 1]);
+    if (closest.distanceMeters <= markerThreshold && (!best || closest.distanceMeters < best.distanceMeters)) {
+      const routeBearingDegrees = bearingDegrees(routePoints[index], routePoints[index + 1]);
+      if (!routeDirectionMatchesGantry(routeBearingDegrees, gantry.directionDegrees)) continue;
       best = {
+        matchType: "marker",
         distanceMeters: closest.distanceMeters,
         progressMeters: cumulativeMeters[index] + segmentMeters * closest.t,
-        routeBearingDegrees: bearingDegrees(routePoints[index], routePoints[index + 1]),
+        routeBearingDegrees,
       };
     }
   }
@@ -3197,28 +2764,12 @@ function bearingDegrees(a, b) {
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
-function haversineMeters(a, b) {
-  const radius = 6371000;
-  const lat1 = toRadians(a.lat);
-  const lat2 = toRadians(b.lat);
-  const deltaLat = toRadians(b.lat - a.lat);
-  const deltaLng = toRadians(b.lng - a.lng);
-  const h =
-    Math.sin(deltaLat / 2) * Math.sin(deltaLat / 2) +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin(deltaLng / 2) * Math.sin(deltaLng / 2);
-  return radius * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-}
-
 function toMeters(point, originLat) {
   const radius = 6371000;
   return {
     x: toRadians(point.lng) * radius * Math.cos(toRadians(originLat)),
     y: toRadians(point.lat) * radius,
   };
-}
-
-function toRadians(value) {
-  return (value * Math.PI) / 180;
 }
 
 function cross(a, b) {
@@ -3314,11 +2865,11 @@ function setStatus(message) {
 }
 
 function setLoading(isLoading) {
+  if (els.primaryButton.disabled === isLoading) return;
   els.primaryButton.disabled = isLoading;
   els.primaryButton.innerHTML = isLoading
-    ? `<i data-lucide="loader-2"></i> Estimating`
-    : `<i data-lucide="route"></i> Estimate ERP`;
-  window.lucide?.createIcons();
+    ? `<svg class="icon loading-icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#loader-2"></use></svg> Estimating`
+    : `<svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#route"></use></svg> Estimate ERP<svg class="icon" aria-hidden="true"><use href="./vendor/lucide/icons.svg#arrow-right"></use></svg>`;
 }
 
 function clamp(value, min, max) {

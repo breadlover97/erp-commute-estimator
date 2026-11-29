@@ -1,12 +1,50 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { loadAppForTest } from "./app-test-harness.mjs";
+import { parseOneMapRoutes, parseOsrmRoutes, parseValhallaRoutes } from "../public/lib/route-candidates.js";
 
 const data = JSON.parse(await readFile(new URL("../public/data/erp-data.json", import.meta.url), "utf8"));
 
 const { api } = await loadAppForTest(data);
 const { matchGantriesToRoute, buildCumulativeDistances, bearingDegrees, haversineMeters } = api;
 const GANTRY_POINT_MATCH_THRESHOLD_METERS = 115;
+
+const meta = { providerRank: 0 };
+const oneMap = (geometry) => ({
+  route_geometry: geometry,
+  route_summary: { total_time: "60", total_distance: "400" },
+});
+const encoded = "{||F_mpxRwQgE";
+const native = [{ lat: 1.30014, lng: 103.8 }, { lat: 1.30314, lng: 103.801 }];
+assert.deepEqual(parseOneMapRoutes(oneMap(encoded), meta)[0].points, native,
+  "An encoded OneMap route starting with a brace is a valid polyline.");
+assert.throws(() => parseOneMapRoutes(oneMap(encoded.slice(0, -1)), meta), /No usable/,
+  "An unfinished longitude cannot supply usable route geometry.");
+const detour = [native[0], { lat: 1.302, lng: 103.804 }, native[1]];
+const alternatives = parseOneMapRoutes({ ...oneMap(native), alternativeroute: [oneMap(detour), oneMap(native)] }, meta);
+assert.equal(alternatives.length, 2, "Equal-duration object-array alternatives retain distinct geometry.");
+assert.deepEqual(alternatives[1].points, detour);
+const paidOptions = api.buildLegOptions({
+  legKey: "outbound", legLabel: "Outbound", departureDate: new Date("2026-11-23T08:00:00+08:00"), vehicleType: "car",
+  routes: parseOneMapRoutes({ ...oneMap(native), alternativeroute: [
+    { ...oneMap(detour), viaRoute: { label: "invalid" }, route_summary: { total_time: 70, total_distance: 430 } },
+  ] }, meta),
+});
+for (const option of paidOptions) option.trip.total = 2;
+api.state.currentPlan = { outbound: paidOptions, startPoint: native[0], endPoint: native[1], tripMode: "one-way" };
+assert.match(api.routeOptionsForLeg("outbound", paidOptions), /Other route/,
+  "A paid alternative with a malformed optional street label still renders in the route picker.");
+const namedRoute = parseOneMapRoutes({ ...oneMap(native), route_name: [{ label: "invalid" }, " Main Road ", "Second Road"] }, meta)[0];
+assert.equal(namedRoute.routeName, "Main Road / Second Road");
+const osrm = { distance: 400, duration: 60, geometry: { coordinates: native.map(({ lat, lng }) => [lng, lat]) } };
+assert.equal(parseOsrmRoutes({ code: "Ok", routes: [null, { ...osrm, duration: null }, osrm] }, meta).length, 1,
+  "A malformed provider alternative cannot hide a valid route.");
+for (const coordinates of [[[0, 0], [1, 1]], [[103.8, 1.3], null, [103.8, 1.4]], [[103.8, 1.3], [103.8, 1.3]]]) {
+  assert.throws(() => parseOsrmRoutes({ code: "Ok", routes: [{ ...osrm, geometry: { coordinates } }] }, meta), /No usable/,
+    "Broken geometry cannot become a zero-ERP estimate.");
+}
+assert.throws(() => parseValhallaRoutes({ trip: { legs: [{ shape: "" }], summary: { length: 1, time: 60 } } }, meta),
+  /No usable/, "A malformed avoidance response must report provider failure.");
 
 const routeCases = [
   {
@@ -75,6 +113,14 @@ for (const routeCase of routeCases) {
     (match) => match.gantry.gantryNo === routeCase.gantryNo,
   );
   assert.equal(reverseMatch, undefined, `${routeCase.label} matched in the opposite direction`);
+
+  const loopPoints = [...reverseRoute.points, ...forwardRoute.points];
+  const loop = api.buildRouteCandidate({ points: loopPoints, totalMeters: forwardRoute.totalMeters * 2, durationSeconds: 240 });
+  const forwardCrossing = matchGantriesToRoute(loop).find((match) => match.gantry.gantryNo === routeCase.gantryNo);
+  assert.ok(forwardCrossing?.progressRatio > 0.5,
+    `${routeCase.label} must use the later charged crossing when a route passes the same gantry in both directions`);
+  assert.equal(matchGantriesToRoute({ ...loop, index: 1 }), matchGantriesToRoute(loop),
+    "Ranking a route or changing its display index reuses its geometry matches.");
 }
 
 const cteBraddellRoute = syntheticRouteThrough(
